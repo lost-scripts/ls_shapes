@@ -4,7 +4,7 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261205-2354"
+ScriptBuild = "20261214-0340"
 ScriptVersion = "0.4.4"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
@@ -59,7 +59,7 @@ function LS_Shapes:LoadPrefs(prefs) --print("LS_Shapes:LoadPrefs(" .. tostring(p
 	self.advanced = prefs:GetBool("LS_Shapes.advanced", true)
 	self.largeButtons = prefs:GetInt("LS_Shapes.largeButtons", 0)
 	self.largePalette = prefs:GetBool("LS_Shapes.largePalette", false)
-	self.showPreview = prefs:GetBool("LS_Shapes.showPreview", false)
+	self.showPreview = prefs:GetBool("LS_Shapes.showPreview", true)
 	self.showInfobar = prefs:GetBool("LS_Shapes.showInfobar", true)
 	self.swatch = prefs:GetInt("LS_Shapes.swatch", -1)
 	self.swatchDoc = prefs:GetInt("LS_Shapes.swatchDoc", 1)
@@ -68,6 +68,9 @@ function LS_Shapes:LoadPrefs(prefs) --print("LS_Shapes:LoadPrefs(" .. tostring(p
 	self.brushDirectory = prefs:GetInt("LS_Shapes.brushDirectory", 2)
 	self.multiMode = prefs:GetInt("LS_Shapes.multiMode", 0)
 	self.multiFlags = prefs:GetInt("LS_Shapes.multiFlags", 0)
+	self.autoInk = prefs:GetBool("LS_Shapes.autoInk", false)
+	self.autoInkS = prefs:GetFloat("LS_Shapes.autoInkS", 15)
+	self.autoInkV = prefs:GetFloat("LS_Shapes.autoInkV", -33)
 	self.useHsv = prefs:GetBool("LS_Shapes.useHsv", false)
 	self.alertCantOpen = prefs:GetInt("LS_Shapes.alertCantOpen", 0)
 	self.alertShowInTools = prefs:GetInt("LS_Shapes.alertShowInTools", 0)
@@ -108,6 +111,9 @@ function LS_Shapes:SavePrefs(prefs) --print("LS_Shapes:SavePrefs(" .. tostring(p
 	prefs:SetInt("LS_Shapes.brushDirectory", self.brushDirectory)
 	prefs:SetInt("LS_Shapes.multiMode", self.multiMode)
 	prefs:SetInt("LS_Shapes.multiFlags", self.multiFlags)
+	prefs:SetBool("LS_Shapes.autoInk", self.autoInk)
+	prefs:SetFloat("LS_Shapes.autoInkS", self.autoInkS)
+	prefs:SetFloat("LS_Shapes.autoInkV", self.autoInkV)
 	prefs:SetBool("LS_Shapes.useHsv", self.useHsv)
 	prefs:SetInt("LS_Shapes.alertCantOpen", self.alertCantOpen)
 	prefs:SetInt("LS_Shapes.alertShowInTools", self.alertShowInTools)
@@ -130,7 +136,7 @@ function LS_Shapes:ResetPrefs()
 	LS_Shapes.advanced = true
 	LS_Shapes.largeButtons = 0 -- -1: Off, 0: Auto, 1: On
 	LS_Shapes.largePalette = false -- 0: Max, 1: Full, 2: Half, 3: Third?
-	LS_Shapes.showPreview = false
+	LS_Shapes.showPreview = true
 	LS_Shapes.showInfobar = true
 	LS_Shapes.swatch = -1
 	LS_Shapes.swatchDoc = 1
@@ -139,6 +145,9 @@ function LS_Shapes:ResetPrefs()
 	LS_Shapes.brushDirectory = 2
 	LS_Shapes.multiMode = 0 -- 0: Fill, 1: Stroke, 2: FX, 3: Recolor
 	LS_Shapes.multiFlags = 1 -- 1: Affects Fills, 2: Affects Strokes, 4: Affects Alpha, 8: ...
+	LS_Shapes.autoInk = false
+	LS_Shapes.autoInkS = 15
+	LS_Shapes.autoInkV = -33
 	LS_Shapes.useHsv = false
 	LS_Shapes.alertCantOpen = 0
 	LS_Shapes.alertShowInTools = 0
@@ -186,6 +195,21 @@ LS_Shapes.isHelpVisible = false
 LS_Shapes.showHelp = false
 LS_Shapes.textSep = {zero = "​", thin = " ", pun = " ", en = " ", em = " "} -- Text separators/helpers (⚠ Watch out upon copy-pasting!): Zero-width (U+200B), Thin (U+2009), Punctuation (U+2008), En (U+2002), Em Space (U+2003)
 
+LS_Shapes.setCursorX = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_x", 1, 1) -- X Axis
+LS_Shapes.setCursorY = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_y", 1, 1) -- Y Axis
+LS_Shapes.setCursorR = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_r", 1, 1) -- Rotation/Red
+LS_Shapes.setCursorG = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_g", 1, 1) -- Green
+LS_Shapes.setCursorB = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_b", 1, 1) -- Blue/Brightness
+LS_Shapes.setCursorS = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_s", 1, 1) -- Scale/Saturation 
+LS_Shapes.setCursorH = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_h", 1, 1) -- Hue
+LS_Shapes.setCursorA = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_a", 1, 1) -- Alpha
+LS_Shapes.cancelCursor = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_cancel", 1, 1)
+LS_Shapes.helpCursor = LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_help", 1, 1)
+LS_Shapes.brushCursor = LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_brush_cursortip", 0, 0)
+LS_Shapes.style1Cursor = LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_1_cursortip", 1, 1)
+LS_Shapes.style2Cursor = LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_2_cursortip", 1, 1)
+LS_Shapes.zoomCursor = LM.GUI.Cursor(LS_Shapes.resourcesAlt .. "Tool/lm_zoom_camera_cursor", 1, 1)
+
 --LS_Shapes.DarkHighlight = "224 160 0 255" --224 160 0 255
 --LS_Shapes.FirstRun2 = 0
 --LS_Shapes.HighlightColor = "224 160 0 255" --224 160 0 255
@@ -230,7 +254,7 @@ LS_ShapesDialog.SELECTALL_ALT			= MOHO.MSG_BASE + 12; LS_ShapesDialog.F.SELECTAL
 LS_ShapesDialog.SELECTMATCHING			= MOHO.MSG_BASE + 13; LS_ShapesDialog.F.SELECTMATCHING = MOHO.MSGF_NOTUNDO
 LS_ShapesDialog.SELECTMATCHING_ALT		= MOHO.MSG_BASE + 14; LS_ShapesDialog.F.SELECTMATCHING_ALT = MOHO.MSGF_NOTUNDO
 LS_ShapesDialog.SELECTPTBASED			= MOHO.MSG_BASE + 15; LS_ShapesDialog.F.SELECTPTBASED = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.SELECTPTBASED_ALT		= MOHO.MSG_BASE + 16; LS_ShapesDialog.F.SELECTPTBASED_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.SELECTPTBASED_SHIFT		= MOHO.MSG_BASE + 16; LS_ShapesDialog.F.SELECTPTBASED_SHIFT = MOHO.MSGF_NOTUNDO
 LS_ShapesDialog.CHECKERSEL				= MOHO.MSG_BASE + 17; LS_ShapesDialog.F.CHECKERSEL = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
 
 LS_ShapesDialog.MERGE					= MOHO.MSG_BASE + 18
@@ -279,28 +303,32 @@ LS_ShapesDialog.ROUNDCAPS				= MOHO.MSG_BASE + 58; LS_ShapesDialog.F.ROUNDCAPS =
 LS_ShapesDialog.BRUSH					= MOHO.MSG_BASE + 59
 LS_ShapesDialog.COLORSWAP				= MOHO.MSG_BASE + 60; LS_ShapesDialog.F.COLORSWAP = MOHO.MSGF_PASS
 LS_ShapesDialog.STYLESWAP				= MOHO.MSG_BASE + 61
+LS_ShapesDialog.AUTOINK					= MOHO.MSG_BASE + 62; LS_ShapesDialog.F.AUTOINK = MOHO.MSGF_PASS
+LS_ShapesDialog.AUTOINK_SHIFT			= MOHO.MSG_BASE + 63; LS_ShapesDialog.F.AUTOINK_SHIFT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.AUTOINK_CTRL			= MOHO.MSG_BASE + 64; LS_ShapesDialog.F.AUTOINK_CTRL = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.AUTOINK_ALT				= MOHO.MSG_BASE + 65; LS_ShapesDialog.F.AUTOINK_ALT = MOHO.MSGF_NOTUNDO
 
-LS_ShapesDialog.FILLED					= MOHO.MSG_BASE	+ 62
-LS_ShapesDialog.FILLED_ALT				= MOHO.MSG_BASE + 63
-LS_ShapesDialog.OUTLINED				= MOHO.MSG_BASE + 64
-LS_ShapesDialog.OUTLINED_ALT			= MOHO.MSG_BASE + 65
-LS_ShapesDialog.FILLEDOUTLINED			= MOHO.MSG_BASE + 66
-LS_ShapesDialog.FILLEDOUTLINED_ALT		= MOHO.MSG_BASE + 67
+LS_ShapesDialog.FILLED					= MOHO.MSG_BASE	+ 66
+LS_ShapesDialog.FILLED_ALT				= MOHO.MSG_BASE + 67
+LS_ShapesDialog.OUTLINED				= MOHO.MSG_BASE + 68
+LS_ShapesDialog.OUTLINED_ALT			= MOHO.MSG_BASE + 69
+LS_ShapesDialog.FILLEDOUTLINED			= MOHO.MSG_BASE + 70
+LS_ShapesDialog.FILLEDOUTLINED_ALT		= MOHO.MSG_BASE + 71
 
-LS_ShapesDialog.HSV						= MOHO.MSG_BASE + 68; LS_ShapesDialog.F.HSV = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.MULTI1					= MOHO.MSG_BASE + 69
-LS_ShapesDialog.MULTI2					= MOHO.MSG_BASE + 70
-LS_ShapesDialog.MULTI3					= MOHO.MSG_BASE + 71
-LS_ShapesDialog.MULTI4					= MOHO.MSG_BASE + 72
-LS_ShapesDialog.APPLY					= MOHO.MSG_BASE + 73; LS_ShapesDialog.F.APPLY = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
-LS_ShapesDialog.APPLY_ALT				= MOHO.MSG_BASE + 74; LS_ShapesDialog.F.APPLY_ALT = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
-LS_ShapesDialog.APPLY_CTRL				= MOHO.MSG_BASE + 75; LS_ShapesDialog.F.APPLY_CTRL = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
-LS_ShapesDialog.SWATCHSLIDER			= MOHO.MSG_BASE + 76; LS_ShapesDialog.F.SWATCHSLIDER = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
-LS_ShapesDialog.INFO					= MOHO.MSG_BASE + 77; LS_ShapesDialog.F.INFO = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.HSV						= MOHO.MSG_BASE + 72; LS_ShapesDialog.F.HSV = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.MULTI1					= MOHO.MSG_BASE + 73
+LS_ShapesDialog.MULTI2					= MOHO.MSG_BASE + 74
+LS_ShapesDialog.MULTI3					= MOHO.MSG_BASE + 75
+LS_ShapesDialog.MULTI4					= MOHO.MSG_BASE + 76
+LS_ShapesDialog.APPLY					= MOHO.MSG_BASE + 77; LS_ShapesDialog.F.APPLY = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
+LS_ShapesDialog.APPLY_ALT				= MOHO.MSG_BASE + 78; LS_ShapesDialog.F.APPLY_ALT = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
+LS_ShapesDialog.APPLY_CTRL				= MOHO.MSG_BASE + 79; LS_ShapesDialog.F.APPLY_CTRL = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
+LS_ShapesDialog.SWATCHSLIDER			= MOHO.MSG_BASE + 80; LS_ShapesDialog.F.SWATCHSLIDER = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
+LS_ShapesDialog.INFO					= MOHO.MSG_BASE + 81; LS_ShapesDialog.F.INFO = MOHO.MSGF_NOTUNDO
 
-LS_ShapesDialog.DUMMY					= MOHO.MSG_BASE + 78
-LS_ShapesDialog.CHANGE					= MOHO.MSG_BASE + 79; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO -- ⚠ Always double-check the uniqueness of this one!
-LS_ShapesDialog.NONE					= MOHO.MSG_BASE + 80; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.DUMMY					= MOHO.MSG_BASE + 82
+LS_ShapesDialog.CHANGE					= MOHO.MSG_BASE + 83; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO -- ⚠ Always double-check the uniqueness of this one!
+LS_ShapesDialog.NONE					= MOHO.MSG_BASE + 84; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO
 
 LS_ShapesDialog.MAINMENU				= MOHO.MSG_BASE +  300; LS_ShapesDialog.F.MAINMENU = {[6] = MOHO.MSGF_REOPEN, [7] = MOHO.MSGF_REOPEN, [8] = MOHO.MSGF_REOPEN, [9] = MOHO.MSGF_REOPEN}
 LS_ShapesDialog.MULTIMENU				= MOHO.MSG_BASE +  400
@@ -478,7 +506,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				l:AddPadding(3)
 
 				d.selectPtBasedBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_sel_pt_based", "", true, self.SELECTPTBASED, true)
-				d.selectPtBasedBut:SetAltMessage(self.SELECTPTBASED_ALT)
+				d.selectPtBasedBut:SetShiftMessage(self.SELECTPTBASED_SHIFT)
 				l:AddChild(d.selectPtBasedBut, LM.GUI.ALIGN_FILL)
 				l:AddPadding(3)
 
@@ -639,6 +667,14 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				l:AddPadding(-2)
 				d.fillColOverride = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_override" --[[.. (d.large and "_lg" or "")--]], MOHO.Localize("/LS/Shapes/FillOverride=Fill Color Override"), true, self.FILLCOLOROVER, true)
 				l:AddChild(d.fillColOverride, LM.GUI.ALIGN_FILL, 0)
+				
+				l:AddPadding(4)
+				d.autoInkBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_autoink" .. (d.large and "_lg" or ""), "", true, self.AUTOINK, true)
+				d.autoInkBut:SetShiftMessage(self.AUTOINK_SHIFT)
+				d.autoInkBut:SetCtrlMessage(self.AUTOINK_CTRL)
+				d.autoInkBut:SetAltMessage(self.AUTOINK_ALT)
+				l:AddChild(d.autoInkBut, LM.GUI.ALIGN_LEFT, 0)
+				
 				l:AddPadding(2)
 				l:AddChild(LM.GUI.Divider(true), LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(2)
@@ -646,7 +682,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				d.createButtons = {}
 				table.insert(d.createButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_create_fill", "", false, self.FILLED, true))
 				table.insert(d.createButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_create_line", "", false, self.OUTLINED, true))
-				table.insert(d.createButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_create_both", "", false, self.FILLEDOUTLINED, true))
+				table.insert(d.createButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_create_1", "", false, self.FILLEDOUTLINED, true))
 				l:AddPadding(0)
 
 				for i, but in ipairs(d.createButtons) do
@@ -961,6 +997,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	local style1ID, style2ID = LS_Shapes:StyleID(doc, style1), LS_Shapes:StyleID(doc, style2)
 	local styleUUIDToShow = styleIsEdit and styleUUID or (styleSelID > - 1 and styleSelUUID or styleUUID)
 	local styleTable = {}
+	local fillCol, lineCol = moho:NewShapeFillColor(), moho:NewShapeLineColor()
 	local brush = doc and style and tostring(style.fBrushName:Buffer():gsub("%.[^.]+$", "")) or ""
 	LS_Shapes:Log("START", moho) --LS_Shapes:LogTime(true)
 
@@ -1183,6 +1220,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			--d.brushMenu:InsertItem(3, MOHO.Localize("/Windows/Style/None=<None>"), 0, self.SELECTBRUSH + 2)
 		end
 
+		self.autoInkBut:SetToolTip(LS_Shapes.mode < 3 and string.format(MOHO.Localize("/LS/Shapes/AutoInk=Auto-Ink [%g%%,%g%%] (<shift> Keep Active, <ctrl> Set, <alt> Reset)"), LS_Shapes.Round(LS_Shapes.autoInkS, 1), LS_Shapes.Round(LS_Shapes.autoInkV, 1)) or "")
+		self.swapColBut:Enable(LS_Shapes.mode ~= 3 and not LM.ColorOps:SameColor(fillCol, lineCol))
 		self.brushMenu:UncheckAll()
 		self.brushMenu:SetCheckedLabel(brush, true)
 		self.brushMenu:SetChecked(self.SELECTBRUSH, MOHO.hasbit(LS_Shapes.brushDirectory, 1))
@@ -1281,6 +1320,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 
 			self.multiMenu:SetChecked(self.MULTIMENU + LS_Shapes.multiMode, true)
 			self.multiMenuPopup:Enable(false)
+			self.autoInkBut:Enable(false)
 			self.hsvBut:Enable(false)
 			self.multi1:Enable(false)
 			self.multi2:Enable(false)
@@ -1515,7 +1555,6 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		if LS_Shapes.advanced then
 			self.fillCheck:Enable(false)
 			self.fillCol:Enable(false)
-			self.swapColBut:Enable(false)
 			self.lineCheck:Enable(false)
 			self.lineCol:Enable(false)
 			self.lineWidth:Enable(false)
@@ -2105,7 +2144,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	self.selectMatchingBut:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/SelectMatchingColorShapes=Select Matching-Color Shapes") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/SelectMatchingColorStyles=Select Matching-Color Styles") or LS_Shapes.mode == 3 and MOHO.Localize("/LS/Shapes/SelectMatchingGroups=Select Matching-Point Groups (Duplicates)")) .. (LS_Shapes.mode < 3 and " (<alt> " .. MOHO.Localize("/LS/Shapes/SelectIdentical=Select Identical") .. ")" or ""))
 	self.selectPtBasedBut:Enable(doc ~= nil and (LS_Shapes.mode < 2 or LS_Shapes.mode == 3) or (LS_Shapes.mode == 2 and style ~= nil and itemSelCount == 1 and styleSel.ls_isUsed))
 	self.selectPtBasedBut:SetValue(LS_Shapes.mode < 2 and LS_Shapes.pointBasedSel or LS_Shapes.mode == 3 and LS_Shapes.pointBasedSel3)
-	self.selectPtBasedBut:SetToolTip(LS_Shapes.mode ~= 2 and MOHO.Localize("/LS/Shapes/PointBasedSelection=Point-Based Selection (<alt> Keep Active)") or "") -- Style-Based Selection?
+	self.selectPtBasedBut:SetToolTip(LS_Shapes.mode ~= 2 and MOHO.Localize("/LS/Shapes/PointBasedSelection=Point-Based Selection (<shift> Keep Active)") or "") -- Style-Based Selection?
 	self.checkerSelBut:SetValue(MOHO.MohoGlobals.SelectedShapeCheckerboard)
 
 	if self.itemList and not self.itemList:IsEnabled() then
@@ -2113,34 +2152,36 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	end
 
 	if LS_Shapes.advanced then
-		local createCursor = mode < 2 and LS_Shapes.resources .. "ls_cursor_create_shape" or mode == 2 and LS_Shapes.resources .. "ls_cursor_create_style" or LS_Shapes.resources .. "ls_cursor_create_group"
+		--local createCursor = mode < 2 and LS_Shapes.resources .. "ls_cursor_create_shape" or mode == 2 and LS_Shapes.resources .. "ls_cursor_create_style" or LS_Shapes.resources .. "ls_cursor_create_group"
 		for i, but in ipairs(self.createButtons) do
 			if mode ~= 3 then
 				but:Enable(((edgesSelCount > 0) and not toolsDisabled) or mode > 1)
+				but:SetVisible(true)
+				if i == 2 then
+					but:ReplaceImage(LS_Shapes.resources .. "ls_create_line", true)
+				end
 			else
 				if i == 1 then
-					but:Enable(true)
+					but:Enable(false)
+					but:SetVisible(false)
 				elseif i == 2 then
 					but:Enable(pointSelCount > 0 and groupSelCount == 1 and (moho and moho:CountSelectedPoints(false) ~= groupPtCount) or false)
+					but:ReplaceImage(LS_Shapes.resources .. "ls_create_2", true)
 				else
-					but:Enable(false)
+					but:Enable(true)
 				end
 			end
-			if moded then
-				but:SetCursor((mode < 3 or i < 3) and LM.GUI.Cursor(createCursor .. "_" .. i, 0, 0) or nil)
-			end
+			--if moded then but:SetCursor((mode < 3 or i < 3) and LM.GUI.Cursor(createCursor .. "_" .. i, 0, 0) or nil) end -- Deprecated since button images can now be replaced!
 		end
 		if moded then
-			self.createButtons[1]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateFill=Create Fill") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateFillColorOverriderStyle=Create Fill Color Overrider Style") or MOHO.Localize("/LS/Shapes/CreatePointGroup=Create Point Group"))
+			self.createButtons[1]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateFill=Create Fill") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateFillColorOverriderStyle=Create Fill Color Overrider Style") or "")
 			self.createButtons[2]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateStroke=Create Stroke") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStrokeColorOverriderStyle=Create Stroke Color Overrider Style") or MOHO.Localize("/LS/Shapes/UpdatePointGroup=Update Point Group"))
-			self.createButtons[3]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateBoth=Create Both") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStyle=Create Style") or "")
-			self.brushMenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_brush_cursortip", 0, 0) or nil)
-			self.style1MenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_1_cursortip", 0, 0) or nil)
-			self.style2MenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_shape_style_2_cursortip", 0, 0) or nil)
-			--self.swatchMenuPopup:SetCursor(LS_Shapes.beginnerMode and LM.GUI.Cursor(LS_Shapes.resources .. "ls_swatches_cursortip", 0, 0) or nil)
+			self.createButtons[3]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateBoth=Create Both") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStyle=Create Style") or MOHO.Localize("/LS/Shapes/CreatePointGroup=Create Point Group"))
+			self.brushMenuPopup:SetCursor(LS_Shapes.beginnerMode and LS_Shapes.brushCursor or nil)
+			self.style1MenuPopup:SetCursor(LS_Shapes.beginnerMode and LS_Shapes.style1Cursor or nil)
+			self.style2MenuPopup:SetCursor(LS_Shapes.beginnerMode and LS_Shapes.style2Cursor or nil)
 		end
 
-		self.swapColBut:Enable(LS_Shapes.mode ~= 3)
 		self.brushBut:SetToolTip(MOHO.Localize("/Dialogs/BrushPicker/Brush=Brush") .. ": " .. (brush ~= "" and brush or MOHO.Localize("/Dialogs/BrushPicker/None=None") .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/PickBelow=Pick Below") .. ")" or "")))
 		self.swatchMenuPopup:Enable(LS_Shapes.mode < 3)
 		self.style1MenuPopup:Enable(not styleIsEdit and LS_Shapes.mode ~= 3); self.style1MenuPopup:Redraw()
@@ -2166,12 +2207,14 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 					end
 					if LS_Shapes.multiMenuRules == false then
 						if shape and LS_Shapes.LM_SelectShape and LS_Shapes.LM_SelectShape.dragMode == 0 then
-							if (curveID >= 0 and segID >= 0) and shape.fHasOutline then -- An edge was clicked on
+							if LS_Shapes:DoubleClick(LS_Shapes.multiMode, 3, "recolor") then -- A shape was double-clicked: Recolor mode
+								LS_Shapes.multiMode = 3
+							elseif (curveID >= 0 and segID >= 0) and shape.fHasOutline then -- An edge with stroke was clicked on: Stroke mode
 								LS_Shapes.multiMode = 1
 							else
-								LS_Shapes.multiMode = 0
+								LS_Shapes.multiMode = 0 -- A shape's fill was clicked on: Fill Mode 
 							end
-						elseif LS_Shapes.LM_SelectShape and LS_Shapes.LM_SelectShape.dragMode > 0 then
+						elseif LS_Shapes.LM_SelectShape and LS_Shapes.LM_SelectShape.dragMode > 0 then -- A selected shape's effect handler was clicked on: FX Transform mode
 							LS_Shapes.multiMode = 2
 						end
 					end
@@ -2222,6 +2265,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		self.multiMenu:SetChecked(self.MULTIMENU + 11, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4)))
 		self.multiMenuPopup:SetToolTip(MOHO.Localize("/LS/Shapes/Submode=Submode") .. ": " .. self.multiMenu:FirstCheckedLabel():gsub("  +", " "))
 		self.multiMenuPopup:Redraw()
+		self.autoInkBut:Enable(LS_Shapes.mode < 3 and LS_Shapes.useHsv)
 		self.hsvBut:Enable(LS_Shapes.mode < 3 and LS_Shapes.multiMode ~= 2)
 		self.multi1:Enable(LS_Shapes.mode < 3)
 		self.multi2:Enable(LS_Shapes.mode < 3)
@@ -2234,6 +2278,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			self._lastHue, self._lastSat = nil, nil
 		end
 
+		self.autoInkBut:SetValue(LS_Shapes.autoInk)
 		self.hsvBut:SetValue(LS_Shapes.useHsv)
 		if LS_Shapes.multiMode < 2 then -- Fill/Stroke
 			local col = (LS_Shapes.multiMode == 0) and self.fillCol:Value() or self.lineCol:Value()
@@ -2251,28 +2296,28 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				self.multi1:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_DEGREES or LM.GUI.UNIT_NONE)
 				self.multi1:SetWheelInc(2)
 				self.multi1:SetWheelInteger(true)
-				self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_h" or "ls_cursor_set_r"), 0, 0))
+				self.multi1:SetCursor(LS_Shapes.useHsv and LS_Shapes.setCursorH or LS_Shapes.setCursorR)
 
 				self.multi2:SetPercentageMode(LS_Shapes.useHsv)
 				self.multi2:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
 				self.multi2:SetMaxDecimalPlaces(0)
 				self.multi2:SetWheelInc(2)
 				self.multi2:SetWheelInteger(not LS_Shapes.useHsv)
-				self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_s" or "ls_cursor_set_g"), 0, 0))
+				self.multi2:SetCursor(LS_Shapes.useHsv and LS_Shapes.setCursorS or LS_Shapes.setCursorG)
 
 				self.multi3:SetPercentageMode(LS_Shapes.useHsv)
 				self.multi3:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
 				self.multi3:SetMaxDecimalPlaces(0)
 				self.multi3:SetWheelInc(2)
 				self.multi3:SetWheelInteger(not LS_Shapes.useHsv)
-				self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_b", 0, 0))
+				self.multi3:SetCursor(LS_Shapes.setCursorB)
 
 				self.multi4:SetPercentageMode(true)
 				self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
 				self.multi4:SetMaxDecimalPlaces(1)
 				self.multi4:SetWheelInc(2)
 				self.multi4:SetWheelInteger(false)
-				self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_a", 0, 0))
+				self.multi4:SetCursor(LS_Shapes.setCursorA)
 			end
 			self.multi1:SetValue(LS_Shapes.useHsv and hToShow or col.r)
 			self.multi2:SetValue(LS_Shapes.useHsv and sToShow or col.g)
@@ -2285,28 +2330,28 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				self.multi1:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_DEGREES or LM.GUI.UNIT_NONE)
 				self.multi1:SetWheelInc(2)
 				self.multi1:SetWheelInteger(true)
-				self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_h" or "ls_cursor_set_r"), 0, 0))
+				self.multi1:SetCursor(LS_Shapes.useHsv and LS_Shapes.setCursorH or LS_Shapes.setCursorR)
 
 				self.multi2:SetPercentageMode(LS_Shapes.useHsv)
 				self.multi2:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
 				self.multi2:SetMaxDecimalPlaces(0)
 				self.multi2:SetWheelInc(0.2)
 				self.multi2:SetWheelInteger(not LS_Shapes.useHsv)
-				self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. (LS_Shapes.useHsv and "ls_cursor_set_s" or "ls_cursor_set_g"), 0, 0))
+				self.multi2:SetCursor(LS_Shapes.useHsv and LS_Shapes.setCursorS or LS_Shapes.setCursorG)
 
 				self.multi3:SetPercentageMode(LS_Shapes.useHsv)
 				self.multi3:SetUnits(LS_Shapes.useHsv and LM.GUI.UNIT_PERCENT or LM.GUI.UNIT_NONE)
 				self.multi3:SetMaxDecimalPlaces(0)
 				self.multi3:SetWheelInc(0.2)
 				self.multi3:SetWheelInteger(not LS_Shapes.useHsv)
-				self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_b", 0, 0))
+				self.multi3:SetCursor(LS_Shapes.setCursorB)
 
 				self.multi4:SetPercentageMode(true)
 				self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
 				self.multi4:SetMaxDecimalPlaces(1)
 				self.multi4:SetWheelInc(2)
 				self.multi4:SetWheelInteger(false)
-				self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_a", 0, 0))
+				self.multi4:SetCursor(LS_Shapes.setCursorA)
 			end
 			self.multi1:SetValue(LS_Shapes.multiValues[LS_Shapes.multiMode][1])
 			self.multi2:SetValue(LS_Shapes.multiValues[LS_Shapes.multiMode][2])
@@ -2320,26 +2365,26 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				self.multi1:SetMaxDecimalPlaces(2)
 				self.multi1:SetWheelInc(0.01)
 				self.multi1:SetWheelInteger(false)
-				self.multi1:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_x", 0, 0))
+				self.multi1:SetCursor(LS_Shapes.setCursorX)
 
 				self.multi2:SetPercentageMode(false)
 				self.multi2:SetUnits(LM.GUI.UNIT_NONE)
 				self.multi2:SetMaxDecimalPlaces(2)
 				self.multi2:SetWheelInc(0.01)
 				self.multi2:SetWheelInteger(false)
-				self.multi2:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_y", 0, 0))
+				self.multi2:SetCursor(LS_Shapes.setCursorY)
 
 				self.multi3:SetPercentageMode(false)
 				self.multi3:SetUnits(LM.GUI.UNIT_DEGREES)
 				self.multi3:SetMaxDecimalPlaces(1)
-				self.multi3:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_r", 0, 0))
+				self.multi3:SetCursor(LS_Shapes.setCursorR)
 
 				self.multi4:SetPercentageMode(true)
 				self.multi4:SetUnits(LM.GUI.UNIT_PERCENT)
 				self.multi4:SetMaxDecimalPlaces(1)
 				self.multi4:SetWheelInc(0.05)
 				self.multi4:SetWheelInteger(false)
-				self.multi4:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_set_s", 0, 0))
+				self.multi4:SetCursor(LS_Shapes.setCursorS)
 			end
 			self.multi1:SetValue(shapeFxOffset and shapeFxOffset.value.x or 0)
 			self.multi2:SetValue(shapeFxOffset and shapeFxOffset.value.y or 0)
@@ -2354,7 +2399,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				if self.swatchMenu:FirstCheckedLabel():match("🎛") then --20231030-1140: Kind of dirty solution based on current swatch label... Improve! (TODO)
 					self.swatchSlider:Enable(true)
 					self.swatchSlider:Redraw()
-					self.swatchSlider:SetCursor(LM.GUI.Cursor(LS_Shapes.resourcesAlt .. "Tool/lm_zoom_camera_cursor", 0, 0))
+					self.swatchSlider:SetCursor(LS_Shapes.zoomCursor)
 				else
 					self.swatchSlider:Enable(false)
 					self.swatchSlider:SetCursor() -- Reset default cursor
@@ -2385,7 +2430,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				end
 				v:Enable(v.pro and v.pro == pro or false)
 				v:SetToolTip(MOHO.Localize("/Application/Exporter/MohoExporterIsAProLevelFeatureOnly=The Moho Exporter is a Pro level feature. You must upgrade to gain access to this feature."):match("(Pro[^%w].*)"))
-				v:SetCursor(LM.GUI.Cursor("ScriptResources/disabled_cursor", 0, 0))
+				v:SetCursor(MOHO.disabledCursor)
 			end
 		end
 	end
@@ -2467,7 +2512,7 @@ function LS_ShapesDialog:OnOK() --print("LS_ShapesDialog:OnOK(): ", " 🕗: " ..
 	helper:delete()
 end
 
----Helper to update the viewport and UI easily and according the actual needs.
+---Helper with multi-tool varargs support to update the viewport and UI easily and according the actual needs.
 ---@param moho userdata The current ScriptInterface object
 ---@param redraw boolean|nil Optional flag to trigger viewport redraw
 ---@param extended boolean|nil Omissible flag, true for full global update (moho:UpdateUI), false/nil for partial update
@@ -2476,7 +2521,7 @@ end
 ---@usage self:Updater(moho, true, true) -> Redraw + Full update
 ---@usage self:Updater(moho, true, "LM_SelectShape") -> Redraw + Partial update (specific active tool)
 ---@usage self:Updater(moho, true, false, "LM_SelectShape", "LS_Another") -> Redraw + Partial update (active tool from among those specified)
-function LS_ShapesDialog:Updater(moho, redraw, extended, ...) -- Update helper with multi-tool varargs support
+function LS_ShapesDialog:Updater(moho, redraw, extended, ...)
 	local doc, tools = moho and moho.document or nil, { ... }
 
 	if type(extended) == "string" then -- Omitted boolean, 3rd arg is the first tool
@@ -3908,7 +3953,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			self:Update()
 			self.itemList:Redraw()
 		end
-	elseif (msg == self.SELECTPTBASED or msg == self.SELECTPTBASED_ALT) then
+	elseif (msg == self.SELECTPTBASED or msg == self.SELECTPTBASED_SHIFT) then
 		if LS_Shapes.mode == 2 then -- STYLE Mode
 			if mesh ~= nil then
 				local isUsed = false
@@ -3947,6 +3992,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 				elseif LS_Shapes.mode == 3 then
 					LS_Shapes.pointBasedSel3 = false
 				end
+				moho:Click()
 			else
 				if LS_Shapes.mode < 2 then
 					LS_Shapes.pointBasedSel = true
@@ -4447,17 +4493,35 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			doc:PrepUndo(lDrawing)
 			doc:SetDirty()
 		end
+
+		local fillRgb, lineRgb = self.fillCol:Value(), nil
+		if LS_Shapes.autoInk and LS_Shapes.useHsv then -- Calculate HSB Auto-Inking once per FILLCOLOR event
+			lineRgb = LS_Shapes:ColorDrifter(fillRgb, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkV})
+			self.lineCol:SetValue(lineRgb)
+			self._notUndo = true
+			self:HandleMessage(self.LINECOLOR)
+			self._notUndo = nil
+			self._lastHue = nil
+		end
+
 		if (style ~= nil) then
-			style.fFillCol:SetValue(lDrawingFrame, self.fillCol:Value())
+			style.fFillCol:SetValue(lDrawingFrame, fillRgb)
+			if (lineRgb ~= nil) then
+				style.fLineCol:SetValue(lDrawingFrame, lineRgb)
+			end
 			if (not self.editingColor) then
 				--moho:UpdateUI()
 			end
 		end
+
 		if (mesh ~= nil) then
 			for i = 0, shapeCount - 1 do
 				local shape = mesh:Shape(i)
 				if (shape.fSelected) then
-					shape.fMyStyle.fFillCol:SetValue(lDrawingFrame, self.fillCol:Value())
+					shape.fMyStyle.fFillCol:SetValue(lDrawingFrame, fillRgb)
+					if (lineRgb ~= nil) then
+						shape.fMyStyle.fLineCol:SetValue(lDrawingFrame, lineRgb)
+					end
 				end
 			end
 			MOHO.Redraw()
@@ -4468,14 +4532,14 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		end
 	elseif (msg == self.FILLCOLOR_BEGIN) then
 		self.editingColor = true
-		self.coloredTable = {}
+		self.coloredFillTable = {}
 		if (style ~= nil) then
 			local col = LM.rgb_color:new_local()
 			col.r = style.fFillCol.value.r
 			col.g = style.fFillCol.value.g
 			col.b = style.fFillCol.value.b
 			col.a = style.fFillCol.value.a
-			table.insert(self.coloredTable, {col, style.fFillCol:HasKey(lDrawingFrame)})
+			table.insert(self.coloredFillTable, {col, style.fFillCol:HasKey(lDrawingFrame)})
 		end
 		if (mesh ~= nil) then
 			for i = 0, shapeCount - 1 do
@@ -4486,17 +4550,21 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 					col.g = shape.fMyStyle.fFillCol.value.g
 					col.b = shape.fMyStyle.fFillCol.value.b
 					col.a = shape.fMyStyle.fFillCol.value.a
-					table.insert(self.coloredTable, {col, shape.fMyStyle.fFillCol:HasKey(lDrawingFrame)})
+					table.insert(self.coloredFillTable, {col, shape.fMyStyle.fFillCol:HasKey(lDrawingFrame)})
 				end
 			end
+		end
+		if LS_Shapes.autoInk and LS_Shapes.useHsv then
+			--moho:Click() -- Maybe too annoying?
+			self:HandleMessage(self.LINECOLOR_BEGIN)
 		end
 		self:HandleMessage(self.FILLCOLOR)
 	elseif (msg == self.FILLCOLOR_END) then
 		self.editingColor = false
 		if (style ~= nil) then
 			local tableID = 1
-			style.fFillCol:SetValue(lDrawingFrame, self.coloredTable[tableID][1])
-			if (not self.coloredTable[tableID][2]) then
+			style.fFillCol:SetValue(lDrawingFrame, self.coloredFillTable[tableID][1])
+			if (not self.coloredFillTable[tableID][2]) then
 				style.fFillCol:DeleteKey(lDrawingFrame)
 			end
 			--tableID = tableID + 1
@@ -4506,8 +4574,8 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			for i = 0, shapeCount - 1 do
 				local shape = mesh:Shape(i)
 				if (shape.fSelected) then
-					shape.fMyStyle.fFillCol:SetValue(lDrawingFrame, self.coloredTable[tableID][1])
-					if (not self.coloredTable[tableID][2]) then
+					shape.fMyStyle.fFillCol:SetValue(lDrawingFrame, self.coloredFillTable[tableID][1])
+					if (not self.coloredFillTable[tableID][2]) then
 						shape.fMyStyle.fFillCol:DeleteKey(lDrawingFrame)
 					end
 					tableID = tableID + 1
@@ -4522,7 +4590,12 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			self.multi4:SetValue(self.fillCol:Value().a / 255) --(1 - self.fillCol:Value().a / 255) * 100
 			self._lastHue = nil
 		end
-		self.coloredTable = {}
+		self.coloredFillTable = {}
+
+		if LS_Shapes.autoInk and LS_Shapes.useHsv then
+			self:HandleMessage(self.LINECOLOR_END)
+			MOHO.Redraw() -- Not sure why, but this is nedeed
+		end
 	elseif (msg == self.FILLCOLOROVER) then --styleIsEdit or (style1 and style1.fDefineLineWidth or style2 and style2.fDefineLineWidth)
 		if (style ~= nil and (style1 and style1.fDefineFillCol) or (style2 and style2.fDefineFillCol) or (styleIsEdit)) then
 			style.fDefineFillCol = not style.fDefineFillCol
@@ -4534,6 +4607,44 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		end
 		MOHO.Redraw()
 		moho:UpdateUI()
+	elseif (msg >= self.AUTOINK and msg <= self.AUTOINK_ALT) then -- Auto-Ink ambi-button logic
+		if (msg == self.AUTOINK) then -- One-shot Auto-Ink without changing toggle state
+			local state = LS_Shapes.autoInk -- Not needed, since this action shouldn't change state in this case!
+			LS_Shapes.autoInk = true -- Just in case more things needed to be done elsewhere (e.g., in Update())
+
+			self.editingColor = true
+			self:HandleMessage(self.FILLCOLOR) -- Here is where the calls to self.FILLCOLOR, etc. should occur in this case, right?
+			self.editingColor = false
+
+			LS_Shapes.autoInk = state -- Return autoInk to its actual/previous state
+			self.autoInkBut:SetValue(LS_Shapes.autoInk) -- Ensure button state remains the same after clicked in this case! 
+		elseif (msg == self.AUTOINK_SHIFT) then -- Toggle persistent autoInk state
+			LS_Shapes.autoInk = self.autoInkBut:Value()
+			self.autoInkBut:SetValue(LS_Shapes.autoInk)
+			if (self.autoInkBut:Value() == true) then
+				moho:Click()
+			end
+		elseif (msg == self.AUTOINK_CTRL) then -- Juts capture relative S/B offsets from current fill & line swatches (or Style?)
+			local fillRgb, lineRgb = self.fillCol:Value(), self.lineCol:Value()
+
+			if LM.ColorOps:SameColor(fillRgb, lineRgb) then -- Exact color match: zero out offsets cleanly (for colorsake pairs)
+				LS_Shapes.autoInkS, LS_Shapes.autoInkV = 0, 0
+			else
+				local fillHsv, lineHsv = LM.ColorOps:Rgb2Hsv(fillRgb), LM.ColorOps:Rgb2Hsv(lineRgb)
+				local fillS, fillB = (fillHsv.s / 255) * 100, (fillHsv.v / 255) * 100
+				local lineS, lineB = (lineHsv.s / 255) * 100, (lineHsv.v / 255) * 100
+
+				LS_Shapes.autoInkS = lineS - fillS
+				LS_Shapes.autoInkV = lineB - fillB
+			end
+			self.autoInkBut:SetValue(LS_Shapes.autoInk)
+
+		elseif (msg == self.AUTOINK_ALT) then -- Just reset relative HSB rule to defaults
+			LS_Shapes.autoInkS = 15
+			LS_Shapes.autoInkV = -33
+			self.autoInkBut:SetValue(LS_Shapes.autoInk)
+		end
+		self:Update() -- Ensure tooltip and Swap button gets refreshed!
 	elseif (msg == self.LINE) then -- SEC. LINE MOD.
 		if (mesh ~= nil and shape ~= nil) then
 			shape.fHasOutline = self.lineCheck:Value()
@@ -4565,7 +4676,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		MOHO.Redraw()
 		moho:UpdateUI()
 	elseif (msg == self.LINECOLOR) then
-		if (doc ~= nil and not self.editingColor) then
+		if (doc ~= nil and not self.editingColor and not self._notUndo) then -- Avoid extra undo step if unnecessay (e.g. under Auto-Inking)
 			doc:PrepUndo(lDrawing)
 			doc:SetDirty()
 		end
@@ -4590,14 +4701,14 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		end
 	elseif (msg == self.LINECOLOR_BEGIN) then
 		self.editingColor = true
-		self.coloredTable = {}
+		self.coloredLineTable = {}
 		if (style ~= nil) then
 			local col = LM.rgb_color:new_local()
 			col.r = style.fLineCol.value.r
 			col.g = style.fLineCol.value.g
 			col.b = style.fLineCol.value.b
 			col.a = style.fLineCol.value.a
-			table.insert(self.coloredTable, {col, style.fLineCol:HasKey(lDrawingFrame)})
+			table.insert(self.coloredLineTable, {col, style.fLineCol:HasKey(lDrawingFrame)})
 		end
 		if (mesh ~= nil) then
 			for i = 0, shapeCount - 1 do
@@ -4608,7 +4719,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 					col.g = shape.fMyStyle.fLineCol.value.g
 					col.b = shape.fMyStyle.fLineCol.value.b
 					col.a = shape.fMyStyle.fLineCol.value.a
-					table.insert(self.coloredTable, {col, shape.fMyStyle.fLineCol:HasKey(lDrawingFrame)})
+					table.insert(self.coloredLineTable, {col, shape.fMyStyle.fLineCol:HasKey(lDrawingFrame)})
 				end
 			end
 		end
@@ -4617,8 +4728,8 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 		self.editingColor = false
 		if (style ~= nil) then
 			local tableID = 1
-			style.fLineCol:SetValue(lDrawingFrame, self.coloredTable[tableID][1])
-			if (not self.coloredTable[tableID][2]) then
+			style.fLineCol:SetValue(lDrawingFrame, self.coloredLineTable[tableID][1])
+			if (not self.coloredLineTable[tableID][2]) then
 				style.fLineCol:DeleteKey(lDrawingFrame)
 			end
 			--tableID = tableID + 1
@@ -4628,8 +4739,8 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			for i = 0, shapeCount - 1 do
 				local shape = mesh:Shape(i)
 				if (shape.fSelected) then
-					shape.fMyStyle.fLineCol:SetValue(lDrawingFrame, self.coloredTable[tableID][1])
-					if (not self.coloredTable[tableID][2]) then
+					shape.fMyStyle.fLineCol:SetValue(lDrawingFrame, self.coloredLineTable[tableID][1])
+					if (not self.coloredLineTable[tableID][2]) then
 						shape.fMyStyle.fLineCol:DeleteKey(lDrawingFrame)
 					end
 					tableID = tableID + 1
@@ -4644,7 +4755,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			self.multi4:SetValue(self.fillCol:Value().a / 255 * 100)
 			self._lastHue = nil
 		end
-		self.coloredTable = {}
+		self.coloredLineTable = {}
 	elseif (msg == self.LINECOLOROVER) then
 		if (style ~= nil and (style1 and style1.fDefineLineCol) or (style2 and style2.fDefineLineCol) or (styleIsEdit)) then
 			style.fDefineLineCol = not style.fDefineLineCol
@@ -4865,9 +4976,17 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 				end
 				--]]
 			end
-		elseif (mesh ~= nil and LS_Shapes.mode == 3) then -- Group Creation/Update
+		elseif (mesh ~= nil and LS_Shapes.mode == 3) then -- Group Update/Creation
 			local ID = groupCount
-			if (msg == self.FILLED or msg == self.FILLED_ALT) then
+			if (msg == self.OUTLINED or msg == self.OUTLINED_ALT) then -- Update
+				if (self.groupByItem ~= nil and groupSelCount == 1) then
+					ID = itemSel
+					mesh:AddGroup(self.groupByItem:Name())
+
+				else
+					LM.Beep()
+				end
+			elseif (msg == self.FILLEDOUTLINED or msg == self.FILLEDOUTLINED_ALT) then -- Creation
 				if pointSelCount > 0 then -- Create
 					mesh:AddGroup("G" .. ID + 1)
 					LS_Shapes:DeselectGroups(mesh, ID)
@@ -4889,14 +5008,6 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 					LM.Beep()
 					helper:delete()
 					return
-				end
-			elseif (msg == self.OUTLINED or msg == self.OUTLINED_ALT) then -- Update
-				if (self.groupByItem ~= nil and groupSelCount == 1) then
-					ID = itemSel
-					mesh:AddGroup(self.groupByItem:Name())
-
-				else
-					LM.Beep()
 				end
 			end
 			LS_Shapes:DeselectGroups(mesh, ID)
@@ -5072,17 +5183,53 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 
 							local fillColor = jShape.fMyStyle.fFillCol:GetValue(lDrawingFrame):AsColorStruct()
 							local lineColor = jShape.fMyStyle.fLineCol:GetValue(lDrawingFrame):AsColorStruct()
-							fillColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(fillColor, colTable) or LS_Shapes:alterRGB(fillColor, colTable)
-							lineColor = LS_Shapes.useHsv and LS_Shapes:alterHSB(lineColor, colTable) or LS_Shapes:alterRGB(lineColor, colTable)
+							fillColor = LS_Shapes.useHsv and LS_Shapes:AlterHSB(fillColor, colTable) or LS_Shapes:AlterRGB(fillColor, colTable)
+							lineColor = LS_Shapes.useHsv and LS_Shapes:AlterHSB(lineColor, colTable) or LS_Shapes:AlterRGB(lineColor, colTable)
 
 							if (jShape.fSelected or not shape or layerSelCount > 1) then
-								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1)) then
-									jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))))
+								local affectFill = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1))
+								local affectStroke = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(2))
+								local crush = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))
+								local fillCol = nil
+
+								if affectFill then
+									fillCol = LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, crush)
+									jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, crush))
 									jShape.fMyStyle.fFillCol:StoreValue()
 								end
-								if MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(2)) then
-									jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))))
+
+								if affectStroke then
+									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then -- Derive stroke from the final applied fill color of this shape
+										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkV})
+									end
+									jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush))
 									jShape.fMyStyle.fLineCol:StoreValue()
+								end
+							end
+
+
+							if (jShape.fSelected or not shape or layerSelCount > 1) then
+								local affectFill = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(1))
+								local affectStroke = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(2))
+								local crush = MOHO.hasbit(LS_Shapes.multiFlags, MOHO.bit(4))
+								local fillCol = nil
+
+								if affectFill then
+									fillCol = LM.ColorOps:Ls_CrushColor(fillColor, jShape.fMyStyle.fFillCol.value, crush)
+									if (fillCol ~= nil) then
+										jShape.fMyStyle.fFillCol:SetValue(lDrawingFrame, fillCol)
+										jShape.fMyStyle.fFillCol:StoreValue()
+									end
+								end
+								if affectStroke then
+									if affectFill and fillCol ~= nil and LS_Shapes.autoInk and LS_Shapes.useHsv then
+										lineColor = LS_Shapes:ColorDrifter(fillCol, {s = LS_Shapes.autoInkS, v = LS_Shapes.autoInkV}) -- Derive stroke from the final applied fill color of this shape
+									end
+									local crushedLine = LM.ColorOps:Ls_CrushColor(lineColor, jShape.fMyStyle.fLineCol.value, crush)
+									if (crushedLine ~= nil) then
+										jShape.fMyStyle.fLineCol:SetValue(lDrawingFrame, crushedLine)
+										jShape.fMyStyle.fLineCol:StoreValue()
+									end
 								end
 							end
 						end
@@ -5242,10 +5389,17 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			elseif (msg == self.MULTIMENU + 7) then -- Invert Color
 				local col = LM.rgb_color:new_local()
 				if LS_Shapes.multiMode == 0 or LS_Shapes.multiMode == 1 then -- 20240207-1825: It should work individally, accordingly to selected shapes!
-					col.r = LM.Clamp(self.multi1:IntValue(), 0, 255) self.multi1:SetValue(col.r)
-					col.g = LM.Clamp(self.multi2:IntValue(), 0, 255) self.multi2:SetValue(col.g)
-					col.b = LM.Clamp(self.multi3:IntValue(), 0, 255) self.multi3:SetValue(col.b)
-					col = LM.ColorOps:InvertColor(col.r, col.g, col.b)
+					if LS_Shapes.useHsv then
+						local h, s, v = self.multi1:FloatValue() / 360 * 255, self.multi2:FloatValue() * 255, self.multi3:FloatValue() * 255
+						local hsv = LM.ColorOps:HsvColor(h, s, v)
+						local rgb = LM.ColorOps:Hsv2Rgb(hsv)
+						col = LM.ColorOps:InvertColor(rgb.r, rgb.g, rgb.b)
+					else
+						col.r = LM.Clamp(self.multi1:IntValue(), 0, 255); --self.multi1:SetValue(col.r)
+						col.g = LM.Clamp(self.multi2:IntValue(), 0, 255); --self.multi2:SetValue(col.g)
+						col.b = LM.Clamp(self.multi3:IntValue(), 0, 255); --self.multi3:SetValue(col.b)
+						col = LM.ColorOps:InvertColor(col.r, col.g, col.b)
+					end
 					col.a = LM.Clamp(self.multi4:FloatValue() * 255, 0, 255) self.multi4:SetValue(col.a / 255) --col.a = LM.Clamp(self.multi4:IntValue() / 100 * 255, 0, 255) self.multi4:SetValue(col.a / 255 * 100) --> Non-PercentageMode version
 
 					if LS_Shapes.multiMode == 0 then
@@ -5256,7 +5410,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 						self:HandleMessage(self.LINECOLOR)
 					end
 				end
-			elseif (msg == self.MULTIMENU + 8) then -- Multiply Color
+			elseif (msg == self.MULTIMENU + 8) then -- Multiply Colors
 				local fillCol, lineCol, fac, col = self.fillCol:Value(), self.lineCol:Value()
 				if LS_Shapes.multiMode == 0 or LS_Shapes.multiMode == 1 then
 					if LS_Shapes.multiMode == 0 then
@@ -5534,7 +5688,7 @@ function LS_Shapes.h:new() -- SEC: NEW(H)
 
 		l:AddPadding(4)
 		d.helpImgBut = LM.GUI.ImageButton(LS_Shapes.resources .. "HELP", "", false, LM.GUI.MSG_CANCEL, false)
-		d.helpImgBut:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_cancel", 0, 0))
+		d.helpImgBut:SetCursor(LS_Shapes.cancelCursor)
 		l:AddChild(d.helpImgBut, LM.GUI.ALIGN_CENTER, 0)
 		l:AddPadding(4)
 
@@ -5573,8 +5727,8 @@ function LS_Shapes.h:new() -- SEC: NEW(H)
 	width = (d.i1_1:Width() * 2) + d.helpImgBut:Width() + 4
 	l:PushH(LM.GUI.ALIGN_FILL)
 		d.t1i = LM.GUI.DynamicText("ℹ ", 0)
-		d.t1i:SetToolTip("Help according to: " .. "v0.4.3")
-		d.t1i:SetCursor(LM.GUI.Cursor(LS_Shapes.resources .. "ls_cursor_help", 0, 0))
+		d.t1i:SetToolTip("Help according to: " .. "v0.4.5")
+		d.t1i:SetCursor(LS_Shapes.helpCursor)
 		l:AddChild(d.t1i, LM.GUI.ALIGN_LEFT, 0)
 		l:AddPadding(-17)
 		d.t1 = LM.GUI.DynamicText("ℹ " .. MOHO.Localize("/LS/Shapes/Help/Info=Info"), width)
@@ -5644,7 +5798,7 @@ function LS_Shapes.h:HandleMessage(what) -- SEC. HM(H)
 	elseif (what == self.DLOG_UPDATE +  9) then
 		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_9=1.9 - Make the window as taller as possible (accordingly to current viewport height)."))
 	elseif (what == self.DLOG_UPDATE + 10) then
-		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_10=1.10 - Whether or not to show the selected item little preview (disabled by default to help to determine if it has something to do with the rare UI freezing issue)."))
+		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_10=1.10 - Whether to show a small dynamic preview of the currently selected item (handy for quickly identifying poorly named shapes, styles, or even certain kinds of point groups)."))
 	elseif (what == self.DLOG_UPDATE + 11) then
 		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_11=1.11 - Provides some info about selected item/s, but uncheck it should you want to save some vertical space."))
 	--------
@@ -6261,7 +6415,7 @@ function LM.ColorOps:Ls_CrushColor(crusher, crushed, alpha) --(userdata, userdat
 	return LM.ColorOps:RgbColor(rgb.r, rgb.g, rgb.b, a)
 end
 
-function LS_Shapes:alterRGB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:AlterRGB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
 	col.r = LM.Clamp(col.r + t[1], 0, 255)
 	col.g = LM.Clamp(col.g + t[2], 0, 255)
 	col.b = LM.Clamp(col.b + t[3], 0, 255)
@@ -6269,22 +6423,22 @@ function LS_Shapes:alterRGB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mik
 	return col
 end
 
-function LS_Shapes:alterHSB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:AlterHSB(col, t) --(rgb_color, tbl) rgb_color -- Based on Mike Kelley's "mk_adjust_colors"
 	local myHSL = LM.rgb_color:new_local()
 	myHSL.r, myHSL.g, myHSL.b = col.r, col.g, col.b
-	local hslColor = self:convertRGB(myHSL)
+	local hslColor = self:ConvertRGB(myHSL)
 
 	-- Set newColor with values of fillColor/lineColor plus changeColor
 	hslColor.r = ((hslColor.r + t[1]) % 360) -- do hue
 	hslColor.g = LM.Clamp(hslColor.g + t[2], 0, 100) -- do saturation
 	hslColor.b = LM.Clamp(hslColor.b + t[3], 0, 100) -- do brightness
 
-	myHSL = self:convertHSB(hslColor)
+	myHSL = self:ConvertHSB(hslColor)
 	col.r, col.g, col.b = myHSL.r, myHSL.g, myHSL.b
 	return col
 end
 
-function LS_Shapes:convertRGB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:ConvertRGB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
 	-- Convert an RGB value into an HSL value.
 	local max, min, dif = 0, 0, 0
 	local brightness, saturation, hue = 0, 0, 0
@@ -6320,7 +6474,7 @@ function LS_Shapes:convertRGB(col) --(rgb_color) rgb_color -- From Mike Kelley's
 	return hsl
 end
 
-function LS_Shapes:convertHSB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
+function LS_Shapes:ConvertHSB(col) --(rgb_color) rgb_color -- From Mike Kelley's "mk_adjust_colors"
 	-- Convert an HSB value into an RGB one
 	local p1, p2 = 0.00, 0.00
 	local R, G, B = 0, 0, 0
@@ -6357,6 +6511,48 @@ function LS_Shapes:convertHSB(col) --(rgb_color) rgb_color -- From Mike Kelley's
 	hsbcolor.g = math.floor(G * 255)
 	hsbcolor.b = math.floor(B * 255)
 	return hsbcolor
+end
+
+---Ink & Paint helper to drift/shift a color in HSB space using directional offsets with optional auto-hue.
+---@param col rgb_color Source RGB color to transform
+---@param deltas table|hsv_color Optional H/S/V offsets (falls back to Auto-Ink S/B settings)
+---@param invert? boolean Invert deltas (e.g., for Auto-Paint workflows, defaults to false)
+---@return rgb_color|nil Derived color, or nil if col is missing
+function LS_Shapes:ColorDrifter(col, deltas, invert)
+	if (col == nil) then return nil end
+
+	local dH = (deltas and deltas.h or 0) * (invert and -1 or 1)
+	local dS = (deltas and deltas.s or LS_Shapes.autoInkS) * (invert and -1 or 1)
+	local dB = (deltas and deltas.v or LS_Shapes.autoInkV) * (invert and -1 or 1)
+	local baseHueDrift = 8
+	local darkThreshold = 25
+
+	-- Convert source color to HSB (0..255 Moho HSV space)
+	local srcHsv = LM.ColorOps:Rgb2Hsv(col)
+	local hDeg = (srcHsv.h / 255) * 360
+	local sPct = (srcHsv.s / 255) * 100
+	local bPct = (srcHsv.v / 255) * 100
+
+	-- Progressive hue auto-drift based on fill hue (0..360) and brightness (0..100) if rule is NOT an exact match
+	local isExactMatch = (math.abs(dH) < 0.001) and (math.abs(dS) < 0.001) and (math.abs(dB) < 0.001)
+	if not isExactMatch then
+		local dirHue = (hDeg >= 150 and hDeg <= 330) and 1 or -1 -- Cool vs. warm bias
+		local brightFactor = LM.Clamp(1 - (bPct / 100) * 0.6, 0.4, 1.0) -- Softer on bright fills
+		dH = dH + (dirHue * baseHueDrift * brightFactor)
+	end
+
+	local effectiveDB = dB
+	if (bPct < darkThreshold) and (dB < 0) then
+		effectiveDB = -dB -- Flip dB sign to lighten when source starts getting too dark
+	end
+
+	local finalHDeg = (hDeg + dH) % 360
+	local outH = (finalHDeg / 360) * 255
+	local outS = LM.Clamp(sPct + dS, 0, 100) / 100 * 255
+	local outB = LM.Clamp(bPct + effectiveDB, 0, 100) / 100 * 255
+
+	local outHsv = LM.ColorOps:HsvColor(outH, outS, outB, col.a)
+	return isExactMatch and col or LM.ColorOps:Hsv2Rgb(outHsv) -- Avoid HSV round-trip drift when all offsets are zero (exact matches)
 end
 
 -------------
@@ -6446,6 +6642,31 @@ function LS_Shapes:GetDraggingButton(...) --(LM_TextControl, LM_Slider, ...) int
 		end
 	end
 	return 0 -- No button is being dragged on any given widget
+end
+
+---Detects a double click from state change and elapsed ms (uses `self.doubleClicks[key]`, so namespace `key`, e.g. `ScriptName_key`, if moved later to LS?).
+---@param prevState any Previous state (must differ from curState to trigger)
+---@param curState any Current or target state
+---@param key? string Optional clock slot key when tracking multiple independent controls
+---@param speedFactor? number Multiplier applied to the default 300ms window (defaults to 1)
+---@return boolean True if a double click occurred within the allowed window
+function LS_Shapes:DoubleClick(prevState, curState, key, speedFactor)
+	key = key or "_default"
+	self.doubleClicks = self.doubleClicks or {}
+
+	if (prevState == nil) or (prevState == curState) then
+		self.doubleClicks[key] = nil
+		return false
+	end
+
+	local now, prevClock = os.clock(), self.doubleClicks[key]
+	if prevClock ~= nil and ((now - prevClock) * 1000) < (300 * (speedFactor or 1)) then
+		self.doubleClicks[key] = nil
+		return true
+	end
+
+	self.doubleClicks[key] = now -- Save current timestamp so the next call within the window can trigger
+	return false
 end
 
 function LS_Shapes:Lapse(wait) -- (float) bool, float
@@ -6996,8 +7217,13 @@ function LS_Shapes.BiasedRandom (prob, range, n) --(int, int, int) int
 	return math.random () < prob and range or math.random(n + 1, range)
 end
 
-function LS_Shapes.Round(x, n) --(float, int) int
-	return tonumber(string.format("%." .. (n or 0) .. "f", x))
+---Round x to n decimal places normalizing -0 to 0.
+---@param x number The number to round
+---@param n? integer Maximum number of decimals (defaults to 0)
+---@return number The rounded and normalized value
+function LS_Shapes.Round(x, n)
+	local val = tonumber(string.format("%." .. (n or 0) .. "f", x or 0)) or 0
+	return val + 0
 end
 
 function LS_Shapes.Abbreviator(s) --(char) char, int
