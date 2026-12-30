@@ -43,7 +43,7 @@ Persistent shape palette plus helpers for better handling of Moho® vectors in g
 ![STYLE Mode](assets/image_gallery_mode_3.png "GROUP Mode for point group management")
 </td><td width="178" valign="top">
 
-![TWEAK Menu](assets/image_gallery_tweak_menu.png "TWEAK Menu for shape tweaking &amp; utils")
+![TWEAK Menu](assets/image_gallery_tweak_menu.png "TWEAK Menu for shape tweaking & utils")
 </td><td width="264" valign="top">
 
 ![LIVE Swatches](assets/image_gallery_view_swatches.gif "Live/Scrollable (plus customizable) Swatches")
@@ -83,12 +83,13 @@ Persistent shape palette plus helpers for better handling of Moho® vectors in g
 - Rename, reorder, hide/show, etc. one or more elements with ease.
 - New ways of shape creation (including *stacked shapes*) no matter the current tool.
 - Shape selection helpers: Select all, Inverse, Similar, Identical...
-- Enhanced and mode-sensitive *Point-Based Selection*.
+- Enhanced, optional, and mode-sensitive *Point-Based Selection*.
 - Improved *Style* handling, picking and creation.
 - Improved *Point Group* management, reordering and modification.
 - Many interactive "live" Swatches (and you can easily make your own!).
-- HSV color model and recoloring features, plus many other helpful utilities.
-- Several window display modes to better suit your needs.
+- HSV color model, including *Auto-Ink* and recoloring features, plus many other helpful utilities.
+- Merge several vector layers into only one (even preserving some non-copyable properties).
+- Several window display modes and adaptability to better suit your needs.
 - And... much more!
 
 <br>
@@ -111,11 +112,11 @@ And that's all! The script should appear in *Tools* palette and/or under *Script
 
 ## Usage
 
-1. **Opening**: Open *Shapes Window* from Moho's *Tools* palette or via its menu entry in the *Scripts >- Lost Scrits*.
-2. **Operating**: You can now keep it permanently open to visualize and performing various operations related to Moho® vectors.
-3. **Customizing**: Unfold window's *Main Menu* (≡ at top left) to access different settings & actions.
+1. **Opening**: Open *Shapes Window* from Moho's *Tools* palette or via its menu entry in *Scripts >- Lost Scripts* (or assign a shortcut, e.g. `Shift+S`, for quicker access).
+2. **Operating**: You can now keep it permanently open to visualize and perform various operations related to Moho® vectors.
+3. **Customizing**: Unfold the window's *Main Menu* (≡ at top left) to access different settings & actions.
 4. **Tooltips**: If *Beginners Mode* is checked, holding the cursor over the different elements will give a hint of their functionality.
-5. **Quick Help**: There is also a handy dialog with plenty of valuable info accessible via *Main Menu > Help...*
+5. **Quick Help**: There is also a handy dialog with plenty of valuable info, accessible via *Main Menu > Help...*
 
 <br>
 

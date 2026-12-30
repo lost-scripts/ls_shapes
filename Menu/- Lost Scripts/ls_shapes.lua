@@ -4,8 +4,8 @@
 
 ScriptName = "LS_Shapes"
 ScriptBirth = "20220918-0248"
-ScriptBuild = "20261214-0340"
-ScriptVersion = "0.4.4"
+ScriptBuild = "20261229-1648"
+ScriptVersion = "0.4.5"
 ScriptStage = "BETA"
 ScriptTarget = "Moho® 14.5+ Pro"
 ScriptType = "Window"
@@ -49,6 +49,7 @@ function LS_Shapes:LoadPrefs(prefs) --print("LS_Shapes:LoadPrefs(" .. tostring(p
 	self.pointBasedSel = prefs:GetBool("LS_Shapes.pointBasedSel", true)
 	self.pointBasedSel3 = prefs:GetBool("LS_Shapes.pointBasedSel3", true)
 	self.syncWithStyle = prefs:GetBool("LS_Shapes.syncWithStyle", true)
+	self.dynamicPreview = prefs:GetBool("LS_Shapes.dynamicPreview", true)
 	self.ignoreNonRegular = prefs:GetBool("LS_Shapes.ignoreNonRegular", true)
 	self.openOnStartup = prefs:GetBool("LS_Shapes.openOnStartup", false)
 	self.shouldOpen = prefs:GetBool("LS_Shapes.shouldOpen", true)
@@ -59,7 +60,6 @@ function LS_Shapes:LoadPrefs(prefs) --print("LS_Shapes:LoadPrefs(" .. tostring(p
 	self.advanced = prefs:GetBool("LS_Shapes.advanced", true)
 	self.largeButtons = prefs:GetInt("LS_Shapes.largeButtons", 0)
 	self.largePalette = prefs:GetBool("LS_Shapes.largePalette", false)
-	self.showPreview = prefs:GetBool("LS_Shapes.showPreview", true)
 	self.showInfobar = prefs:GetBool("LS_Shapes.showInfobar", true)
 	self.swatch = prefs:GetInt("LS_Shapes.swatch", -1)
 	self.swatchDoc = prefs:GetInt("LS_Shapes.swatchDoc", 1)
@@ -92,6 +92,7 @@ function LS_Shapes:SavePrefs(prefs) --print("LS_Shapes:SavePrefs(" .. tostring(p
 	prefs:SetBool("LS_Shapes.pointBasedSel", self.pointBasedSel)
 	prefs:SetBool("LS_Shapes.pointBasedSel3", self.pointBasedSel3)
 	prefs:SetBool("LS_Shapes.syncWithStyle", self.syncWithStyle)
+	prefs:SetBool("LS_Shapes.dynamicPreview", self.dynamicPreview)
 	prefs:SetBool("LS_Shapes.ignoreNonRegular", self.ignoreNonRegular)
 	prefs:SetBool("LS_Shapes.openOnStartup", self.openOnStartup)
 	prefs:SetBool("LS_Shapes.shouldOpen", true)
@@ -102,7 +103,6 @@ function LS_Shapes:SavePrefs(prefs) --print("LS_Shapes:SavePrefs(" .. tostring(p
 	prefs:SetBool("LS_Shapes.advanced", self.advanced)
 	prefs:SetInt("LS_Shapes.largeButtons", self.largeButtons)
 	prefs:SetBool("LS_Shapes.largePalette", self.largePalette)
-	prefs:SetBool("LS_Shapes.showPreview", self.showPreview)
 	prefs:SetBool("LS_Shapes.showInfobar", self.showInfobar)
 	prefs:SetInt("LS_Shapes.swatch", self.swatch)
 	prefs:SetInt("LS_Shapes.swatchDoc", self.swatchDoc)
@@ -127,6 +127,7 @@ function LS_Shapes:ResetPrefs()
 	LS_Shapes.pointBasedSel = true
 	LS_Shapes.pointBasedSel3 = true
 	LS_Shapes.syncWithStyle = true
+	LS_Shapes.dynamicPreview = true
 	LS_Shapes.ignoreNonRegular = true
 	LS_Shapes.openOnStartup = false
 	LS_Shapes.showInTools = true
@@ -136,7 +137,6 @@ function LS_Shapes:ResetPrefs()
 	LS_Shapes.advanced = true
 	LS_Shapes.largeButtons = 0 -- -1: Off, 0: Auto, 1: On
 	LS_Shapes.largePalette = false -- 0: Max, 1: Full, 2: Half, 3: Third?
-	LS_Shapes.showPreview = true
 	LS_Shapes.showInfobar = true
 	LS_Shapes.swatch = -1
 	LS_Shapes.swatchDoc = 1
@@ -236,101 +236,107 @@ MOHO.MSGF_PASS = MOHO.bit(4) -- 2⁴ = 16 (Default: Shall not pass!)
 
 local LS_ShapesDialog = {fName = "LS_ShapesDialog"}; LS_ShapesDialog.F = {}
 
-LS_ShapesDialog.MODE					= MOHO.MSG_BASE + 0; LS_ShapesDialog.F.MODE = MOHO.MSGF_NOTUNDO -- (-40000)
-LS_ShapesDialog.MODE_ALT				= MOHO.MSG_BASE + 1; LS_ShapesDialog.F.MODE_ALT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.NAME					= MOHO.MSG_BASE + 2
-LS_ShapesDialog.VIS						= MOHO.MSG_BASE + 3
-LS_ShapesDialog.VIS_ALT					= MOHO.MSG_BASE + 4
+LS_ShapesDialog.MODE1					= MOHO.MSG_BASE + 0; LS_ShapesDialog.F.MODE1 = MOHO.MSGF_NOTUNDO -- (-40000)
+LS_ShapesDialog.MODE2					= MOHO.MSG_BASE + 1; LS_ShapesDialog.F.MODE2 = MOHO.MSGF_NOTUNDO -- (-39999)
+LS_ShapesDialog.MODE2_SHIFT				= MOHO.MSG_BASE + 2; LS_ShapesDialog.F.MODE2_SHIFT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.MODE3					= MOHO.MSG_BASE + 3; LS_ShapesDialog.F.MODE3 = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.MODE3_SHIFT				= MOHO.MSG_BASE + 4; LS_ShapesDialog.F.MODE3_SHIFT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.NAME					= MOHO.MSG_BASE + 5
+LS_ShapesDialog.VIS						= MOHO.MSG_BASE + 6
+LS_ShapesDialog.VIS_ALT					= MOHO.MSG_BASE + 7
 
-LS_ShapesDialog.RAISE					= MOHO.MSG_BASE + 5
-LS_ShapesDialog.RAISE_ALT				= MOHO.MSG_BASE + 6
-LS_ShapesDialog.LOWER					= MOHO.MSG_BASE + 7
-LS_ShapesDialog.LOWER_ALT				= MOHO.MSG_BASE + 8
-LS_ShapesDialog.ANIMORDER				= MOHO.MSG_BASE + 9
-LS_ShapesDialog.ANIMORDER_ALT			= MOHO.MSG_BASE + 10
+LS_ShapesDialog.RAISE					= MOHO.MSG_BASE + 8
+LS_ShapesDialog.RAISE_ALT				= MOHO.MSG_BASE + 9
+LS_ShapesDialog.LOWER					= MOHO.MSG_BASE + 10
+LS_ShapesDialog.LOWER_ALT				= MOHO.MSG_BASE + 11
+LS_ShapesDialog.ANIMORDER				= MOHO.MSG_BASE + 12
+LS_ShapesDialog.ANIMORDER_ALT			= MOHO.MSG_BASE + 13
 
-LS_ShapesDialog.SELECTALL				= MOHO.MSG_BASE + 11; LS_ShapesDialog.F.SELECTALL = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.SELECTALL_ALT			= MOHO.MSG_BASE + 12; LS_ShapesDialog.F.SELECTALL_ALT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.SELECTMATCHING			= MOHO.MSG_BASE + 13; LS_ShapesDialog.F.SELECTMATCHING = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.SELECTMATCHING_ALT		= MOHO.MSG_BASE + 14; LS_ShapesDialog.F.SELECTMATCHING_ALT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.SELECTPTBASED			= MOHO.MSG_BASE + 15; LS_ShapesDialog.F.SELECTPTBASED = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.SELECTPTBASED_SHIFT		= MOHO.MSG_BASE + 16; LS_ShapesDialog.F.SELECTPTBASED_SHIFT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.CHECKERSEL				= MOHO.MSG_BASE + 17; LS_ShapesDialog.F.CHECKERSEL = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
+LS_ShapesDialog.SELECTALL				= MOHO.MSG_BASE + 14; LS_ShapesDialog.F.SELECTALL = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.SELECTALL_ALT			= MOHO.MSG_BASE + 15; LS_ShapesDialog.F.SELECTALL_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.SELECTMATCHING			= MOHO.MSG_BASE + 16; LS_ShapesDialog.F.SELECTMATCHING = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.SELECTMATCHING_ALT		= MOHO.MSG_BASE + 17; LS_ShapesDialog.F.SELECTMATCHING_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.SELECTPTBASED			= MOHO.MSG_BASE + 18; LS_ShapesDialog.F.SELECTPTBASED = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.SELECTPTBASED_SHIFT		= MOHO.MSG_BASE + 19; LS_ShapesDialog.F.SELECTPTBASED_SHIFT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.CHECKERSEL				= MOHO.MSG_BASE + 20; LS_ShapesDialog.F.CHECKERSEL = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
 
-LS_ShapesDialog.MERGE					= MOHO.MSG_BASE + 18
-LS_ShapesDialog.DELETE					= MOHO.MSG_BASE + 19
-LS_ShapesDialog.DELETE_ALT				= MOHO.MSG_BASE + 20
-LS_ShapesDialog.COPY					= MOHO.MSG_BASE + 21; LS_ShapesDialog.F.COPY = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.COPY_ALT				= MOHO.MSG_BASE + 22; LS_ShapesDialog.F.COPY_ALT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.PASTE					= MOHO.MSG_BASE + 23
-LS_ShapesDialog.PASTE_ALT				= MOHO.MSG_BASE + 24; LS_ShapesDialog.F.PASTE_ALT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.RESET					= MOHO.MSG_BASE + 25; LS_ShapesDialog.F.RESET = MOHO.MSGF_PASS
-LS_ShapesDialog.RESET_ALT				= MOHO.MSG_BASE + 26; LS_ShapesDialog.F.RESET_ALT = MOHO.MSGF_PASS
+LS_ShapesDialog.MERGE_SHAPES			= MOHO.MSG_BASE + 21
+LS_ShapesDialog.MERGE_MESHES			= MOHO.MSG_BASE + 22; LS_ShapesDialog.F.MERGE_MESHES = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.MERGE_MESHES_ALT		= MOHO.MSG_BASE + 23; LS_ShapesDialog.F.MERGE_MESHES_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.DELETE					= MOHO.MSG_BASE + 24
+LS_ShapesDialog.DELETE_ALT				= MOHO.MSG_BASE + 25
+LS_ShapesDialog.COPY					= MOHO.MSG_BASE + 26; LS_ShapesDialog.F.COPY = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.COPY_ALT				= MOHO.MSG_BASE + 27; LS_ShapesDialog.F.COPY_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.PASTE					= MOHO.MSG_BASE + 28
+LS_ShapesDialog.PASTE_ALT				= MOHO.MSG_BASE + 29; LS_ShapesDialog.F.PASTE_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.RESET					= MOHO.MSG_BASE + 30; LS_ShapesDialog.F.RESET = MOHO.MSGF_PASS
+LS_ShapesDialog.RESET_ALT				= MOHO.MSG_BASE + 31; LS_ShapesDialog.F.RESET_ALT = MOHO.MSGF_PASS
 
-LS_ShapesDialog.COMBO_NORMAL			= MOHO.MSG_BASE + 27
-LS_ShapesDialog.COMBO_NORMAL_ALT		= MOHO.MSG_BASE + 28
-LS_ShapesDialog.COMBO_ADD				= MOHO.MSG_BASE + 29
-LS_ShapesDialog.COMBO_ADD_ALT			= MOHO.MSG_BASE + 30
-LS_ShapesDialog.COMBO_SUBTRACT			= MOHO.MSG_BASE + 31
-LS_ShapesDialog.COMBO_SUBTRACT_ALT		= MOHO.MSG_BASE + 32
-LS_ShapesDialog.COMBO_CLIP				= MOHO.MSG_BASE + 33
-LS_ShapesDialog.COMBO_CLIP_ALT			= MOHO.MSG_BASE + 34
-LS_ShapesDialog.COMBO_INTERSECT			= MOHO.MSG_BASE + 35
-LS_ShapesDialog.COMBO_INTERSECT_ALT		= MOHO.MSG_BASE + 36
-LS_ShapesDialog.COMBO_BLEND_BUT			= MOHO.MSG_BASE + 37
-LS_ShapesDialog.COMBO_BLEND_BUT_ALT		= MOHO.MSG_BASE + 38
-LS_ShapesDialog.COMBO_BLEND				= MOHO.MSG_BASE + 39
-LS_ShapesDialog.BASE_SHAPE				= MOHO.MSG_BASE + 40; LS_ShapesDialog.F.BASE_SHAPE = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.BASE_SHAPE_ALT			= MOHO.MSG_BASE + 41; LS_ShapesDialog.F.BASE_SHAPE_ALT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.TOP_SHAPE				= MOHO.MSG_BASE + 42; LS_ShapesDialog.F.TOP_SHAPE = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.TOP_SHAPE_ALT			= MOHO.MSG_BASE + 43; LS_ShapesDialog.F.TOP_SHAPE_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.COMBO_NORMAL			= MOHO.MSG_BASE + 32
+LS_ShapesDialog.COMBO_NORMAL_ALT		= MOHO.MSG_BASE + 33
+LS_ShapesDialog.COMBO_ADD				= MOHO.MSG_BASE + 34
+LS_ShapesDialog.COMBO_ADD_ALT			= MOHO.MSG_BASE + 35
+LS_ShapesDialog.COMBO_SUBTRACT			= MOHO.MSG_BASE + 36
+LS_ShapesDialog.COMBO_SUBTRACT_ALT		= MOHO.MSG_BASE + 37
+LS_ShapesDialog.COMBO_CLIP				= MOHO.MSG_BASE + 38
+LS_ShapesDialog.COMBO_CLIP_ALT			= MOHO.MSG_BASE + 39
+LS_ShapesDialog.COMBO_INTERSECT			= MOHO.MSG_BASE + 40
+LS_ShapesDialog.COMBO_INTERSECT_ALT		= MOHO.MSG_BASE + 41
+LS_ShapesDialog.COMBO_BLEND_BUT			= MOHO.MSG_BASE + 42
+LS_ShapesDialog.COMBO_BLEND_BUT_ALT		= MOHO.MSG_BASE + 43
+LS_ShapesDialog.COMBO_BLEND				= MOHO.MSG_BASE + 44
+LS_ShapesDialog.BASE_SHAPE				= MOHO.MSG_BASE + 45; LS_ShapesDialog.F.BASE_SHAPE = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.BASE_SHAPE_ALT			= MOHO.MSG_BASE + 46; LS_ShapesDialog.F.BASE_SHAPE_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.TOP_SHAPE				= MOHO.MSG_BASE + 47; LS_ShapesDialog.F.TOP_SHAPE = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.TOP_SHAPE_ALT			= MOHO.MSG_BASE + 48; LS_ShapesDialog.F.TOP_SHAPE_ALT = MOHO.MSGF_NOTUNDO
 
-LS_ShapesDialog.FILL					= MOHO.MSG_BASE + 44
-LS_ShapesDialog.FILL_ALT				= MOHO.MSG_BASE + 45
-LS_ShapesDialog.FILLCOLOR				= MOHO.MSG_BASE + 46; LS_ShapesDialog.F.FILLCOLOR = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.FILLCOLOR_BEGIN			= MOHO.MSG_BASE + 47; LS_ShapesDialog.F.FILLCOLOR_BEGIN = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.FILLCOLOR_END			= MOHO.MSG_BASE + 48; LS_ShapesDialog.F.FILLCOLOR_END = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.FILLCOLOROVER			= MOHO.MSG_BASE + 49
-LS_ShapesDialog.LINE					= MOHO.MSG_BASE + 50
-LS_ShapesDialog.LINE_ALT				= MOHO.MSG_BASE + 51
-LS_ShapesDialog.LINECOLOR				= MOHO.MSG_BASE + 52; LS_ShapesDialog.F.LINECOLOR = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.LINECOLOR_BEGIN			= MOHO.MSG_BASE + 53; LS_ShapesDialog.F.LINECOLOR_BEGIN = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.LINECOLOR_END			= MOHO.MSG_BASE + 54; LS_ShapesDialog.F.LINECOLOR_END = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.LINECOLOROVER			= MOHO.MSG_BASE + 55
-LS_ShapesDialog.LINEWIDTH				= MOHO.MSG_BASE + 56
-LS_ShapesDialog.LINEWIDTHOVER			= MOHO.MSG_BASE + 57
-LS_ShapesDialog.ROUNDCAPS				= MOHO.MSG_BASE + 58; LS_ShapesDialog.F.ROUNDCAPS = MOHO.MSGF_PASS
-LS_ShapesDialog.BRUSH					= MOHO.MSG_BASE + 59
-LS_ShapesDialog.COLORSWAP				= MOHO.MSG_BASE + 60; LS_ShapesDialog.F.COLORSWAP = MOHO.MSGF_PASS
-LS_ShapesDialog.STYLESWAP				= MOHO.MSG_BASE + 61
-LS_ShapesDialog.AUTOINK					= MOHO.MSG_BASE + 62; LS_ShapesDialog.F.AUTOINK = MOHO.MSGF_PASS
-LS_ShapesDialog.AUTOINK_SHIFT			= MOHO.MSG_BASE + 63; LS_ShapesDialog.F.AUTOINK_SHIFT = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.AUTOINK_CTRL			= MOHO.MSG_BASE + 64; LS_ShapesDialog.F.AUTOINK_CTRL = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.AUTOINK_ALT				= MOHO.MSG_BASE + 65; LS_ShapesDialog.F.AUTOINK_ALT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.FILL					= MOHO.MSG_BASE + 49
+LS_ShapesDialog.FILL_ALT				= MOHO.MSG_BASE + 50
+LS_ShapesDialog.FILLCOLOR				= MOHO.MSG_BASE + 51; LS_ShapesDialog.F.FILLCOLOR = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.FILLCOLOR_BEGIN			= MOHO.MSG_BASE + 52; LS_ShapesDialog.F.FILLCOLOR_BEGIN = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.FILLCOLOR_END			= MOHO.MSG_BASE + 53; LS_ShapesDialog.F.FILLCOLOR_END = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.FILLCOLOROVER			= MOHO.MSG_BASE + 54
+LS_ShapesDialog.LINE					= MOHO.MSG_BASE + 55
+LS_ShapesDialog.LINE_ALT				= MOHO.MSG_BASE + 56
+LS_ShapesDialog.LINECOLOR				= MOHO.MSG_BASE + 57; LS_ShapesDialog.F.LINECOLOR = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.LINECOLOR_BEGIN			= MOHO.MSG_BASE + 58; LS_ShapesDialog.F.LINECOLOR_BEGIN = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.LINECOLOR_END			= MOHO.MSG_BASE + 59; LS_ShapesDialog.F.LINECOLOR_END = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.LINECOLOROVER			= MOHO.MSG_BASE + 60
+LS_ShapesDialog.LINEWIDTH				= MOHO.MSG_BASE + 61
+LS_ShapesDialog.LINEWIDTHOVER			= MOHO.MSG_BASE + 62
+LS_ShapesDialog.ROUNDCAPS				= MOHO.MSG_BASE + 63; LS_ShapesDialog.F.ROUNDCAPS = MOHO.MSGF_PASS
+LS_ShapesDialog.BRUSH					= MOHO.MSG_BASE + 64
+LS_ShapesDialog.COLORSWAP				= MOHO.MSG_BASE + 65; LS_ShapesDialog.F.COLORSWAP = MOHO.MSGF_PASS
+LS_ShapesDialog.STYLESWAP				= MOHO.MSG_BASE + 66
+LS_ShapesDialog.AUTOINK					= MOHO.MSG_BASE + 67; LS_ShapesDialog.F.AUTOINK = MOHO.MSGF_PASS
+LS_ShapesDialog.AUTOINK_SHIFT			= MOHO.MSG_BASE + 68; LS_ShapesDialog.F.AUTOINK_SHIFT = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.AUTOINK_CTRL			= MOHO.MSG_BASE + 69; LS_ShapesDialog.F.AUTOINK_CTRL = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.AUTOINK_ALT				= MOHO.MSG_BASE + 70; LS_ShapesDialog.F.AUTOINK_ALT = MOHO.MSGF_NOTUNDO
 
-LS_ShapesDialog.FILLED					= MOHO.MSG_BASE	+ 66
-LS_ShapesDialog.FILLED_ALT				= MOHO.MSG_BASE + 67
-LS_ShapesDialog.OUTLINED				= MOHO.MSG_BASE + 68
-LS_ShapesDialog.OUTLINED_ALT			= MOHO.MSG_BASE + 69
-LS_ShapesDialog.FILLEDOUTLINED			= MOHO.MSG_BASE + 70
-LS_ShapesDialog.FILLEDOUTLINED_ALT		= MOHO.MSG_BASE + 71
+LS_ShapesDialog.FILLED					= MOHO.MSG_BASE	+ 71
+LS_ShapesDialog.FILLED_ALT				= MOHO.MSG_BASE + 72
+LS_ShapesDialog.OUTLINED				= MOHO.MSG_BASE + 73
+LS_ShapesDialog.OUTLINED_ALT			= MOHO.MSG_BASE + 74
+LS_ShapesDialog.FILLEDOUTLINED			= MOHO.MSG_BASE + 75
+LS_ShapesDialog.FILLEDOUTLINED_ALT		= MOHO.MSG_BASE + 76
 
-LS_ShapesDialog.HSV						= MOHO.MSG_BASE + 72; LS_ShapesDialog.F.HSV = MOHO.MSGF_NOTUNDO
-LS_ShapesDialog.MULTI1					= MOHO.MSG_BASE + 73
-LS_ShapesDialog.MULTI2					= MOHO.MSG_BASE + 74
-LS_ShapesDialog.MULTI3					= MOHO.MSG_BASE + 75
-LS_ShapesDialog.MULTI4					= MOHO.MSG_BASE + 76
-LS_ShapesDialog.APPLY					= MOHO.MSG_BASE + 77; LS_ShapesDialog.F.APPLY = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
-LS_ShapesDialog.APPLY_ALT				= MOHO.MSG_BASE + 78; LS_ShapesDialog.F.APPLY_ALT = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
-LS_ShapesDialog.APPLY_CTRL				= MOHO.MSG_BASE + 79; LS_ShapesDialog.F.APPLY_CTRL = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
-LS_ShapesDialog.SWATCHSLIDER			= MOHO.MSG_BASE + 80; LS_ShapesDialog.F.SWATCHSLIDER = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
-LS_ShapesDialog.INFO					= MOHO.MSG_BASE + 81; LS_ShapesDialog.F.INFO = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.HSV						= MOHO.MSG_BASE + 77; LS_ShapesDialog.F.HSV = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.MULTI1					= MOHO.MSG_BASE + 78
+LS_ShapesDialog.MULTI2					= MOHO.MSG_BASE + 79
+LS_ShapesDialog.MULTI3					= MOHO.MSG_BASE + 80
+LS_ShapesDialog.MULTI4					= MOHO.MSG_BASE + 81
+LS_ShapesDialog.APPLY					= MOHO.MSG_BASE + 82; LS_ShapesDialog.F.APPLY = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
+LS_ShapesDialog.APPLY_ALT				= MOHO.MSG_BASE + 83; LS_ShapesDialog.F.APPLY_ALT = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
+LS_ShapesDialog.APPLY_CTRL				= MOHO.MSG_BASE + 84; LS_ShapesDialog.F.APPLY_CTRL = {[3] = MOHO.MSGF_MULTIUNDO, [4] = MOHO.MSGF_MULTIUNDO}
+LS_ShapesDialog.SWATCHSLIDER			= MOHO.MSG_BASE + 85; LS_ShapesDialog.F.SWATCHSLIDER = MOHO.MSGF_NOTUNDO + MOHO.MSGF_PASS
+LS_ShapesDialog.INFO					= MOHO.MSG_BASE + 86; LS_ShapesDialog.F.INFO = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.INFO_ALT				= MOHO.MSG_BASE + 87; LS_ShapesDialog.F.INFO_ALT = MOHO.MSGF_NOTUNDO
 
-LS_ShapesDialog.DUMMY					= MOHO.MSG_BASE + 82
-LS_ShapesDialog.CHANGE					= MOHO.MSG_BASE + 83; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO -- ⚠ Always double-check the uniqueness of this one!
-LS_ShapesDialog.NONE					= MOHO.MSG_BASE + 84; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO
+LS_ShapesDialog.DUMMY					= MOHO.MSG_BASE + 88
+LS_ShapesDialog.CHANGE					= MOHO.MSG_BASE + 89; LS_ShapesDialog.F.CHANGE = MOHO.MSGF_NOTUNDO -- ⚠ Always double-check the uniqueness of this one!
+LS_ShapesDialog.NONE					= MOHO.MSG_BASE + 90; LS_ShapesDialog.F.NONE = MOHO.MSGF_NOTUNDO
 
-LS_ShapesDialog.MAINMENU				= MOHO.MSG_BASE +  300; LS_ShapesDialog.F.MAINMENU = {[6] = MOHO.MSGF_REOPEN, [7] = MOHO.MSGF_REOPEN, [8] = MOHO.MSGF_REOPEN, [9] = MOHO.MSGF_REOPEN}
+LS_ShapesDialog.MAINMENU				= MOHO.MSG_BASE +  300; LS_ShapesDialog.F.MAINMENU = {[7] = MOHO.MSGF_REOPEN, [8] = MOHO.MSGF_REOPEN, [9] = MOHO.MSGF_REOPEN, [10] = MOHO.MSGF_REOPEN}
 LS_ShapesDialog.MULTIMENU				= MOHO.MSG_BASE +  400
 LS_ShapesDialog.SELECTSTYLE1			= MOHO.MSG_BASE +  500
 LS_ShapesDialog.SELECTSTYLE2			= MOHO.MSG_BASE + 1500	-- extremely unlikely to have anything close to 1000 styles
@@ -370,10 +376,10 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 	local menuDif = menuRef:Width() - MOHO.LS_UI_REF_MW
 	local menuW = 22 * textFacW
 	local menuL = 4 * ((LS_Shapes.largeButtons == -1 and 0) or (LS_Shapes.largeButtons == 0 and (textFacW > 1 and textFacW or 0)) or 1)
-	local butW = 16 * (LS_Shapes.largeButtons == 0 and textFacW or 1)
-	local butL = 6 * ((LS_Shapes.largeButtons == -1 and 0) or (LS_Shapes.largeButtons == 0 and (textFacW > 1 and textFacW or 0)) or 1)
+	local butW = 16 * (LS_Shapes.largeButtons == 0 and textFacW or 1) -- butWidth = Off/On: 16, AUTO: 16 * textFacW (text size diff factor)
+	local butL = 6 * ((LS_Shapes.largeButtons == -1 and 0) or (LS_Shapes.largeButtons == 0 and (textFacW > 1 and textFacW or 0)) or 1) -- butLarge addend (for butW + butL): Off = 0 (16), AUTO = 0 or 6 * textFacW if > 1 (16 or 22+), On = 6 (22)
 	local padH, padV = 3, 3
-	local mainW = 150 * textFacW
+	local mainW = 152 * textFacW
 
 	d.p = _G[LS_Shapes.name] -- Shortcut to script's table (parent)
 	d.p.m = moho -- ⚠ WARNING: Be careful from where you retrieve this due to the inherent mutability of the moho object!
@@ -381,6 +387,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 	d.w = {} -- widgets, wTable?
 	d.isNewRun = true
 	d.mode = 0
+	d.locked = false
 	d.multiMode = LS_Shapes.multiMode
 	d.info = {i="ℹ ", w="⚠ ", t="💡 ", id="🆔 ", uid="🔣 ", n="🔢 ", liq="♒ ", pt="🅿 ", sep=" · ", cb="", upd=true, cop=true, but=false, pip=false} -- cb: clipboard, upd: update, cop: copiable, but: button, pip: beep
 	d.infoText = ""
@@ -391,13 +398,13 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 	d.skipAll = false
 	d.shapeTable, d.styleTable, d.groups = {}, {}, {old = {}}
 	d.itemSel = 0
-	d.itemState = -1 --> -1: unevaluated, 0: all active, 1: all inactive, 2: mixed, 3: 
+	d.itemState = -1 --> -1: unevaluated, 0: all active, 1: all inactive, 2: mixed, 3: ?
 	--d.shapes = d.shapes and LM.Clamp(d.shapes + 2, 10, 40) or 20
 	d.groupByItem = nil -- The highlighted group in UI
 	d.pbsOn = LS_Shapes.pointBasedSel
 	d.beginnerOn = LS_Shapes.beginnerMode
 	d.vHeight = d.v and math.floor((d.v:Height() / (LS_Shapes.largePalette and 1 or 2))) - 214 or (LS_Shapes.largePalette and 648 or 324) --d.vHeight = d.vHeight and d.vHeight - 132 or 726
-	d.large = butL > 6
+	d.large = butL >= 6
 	d.editingColor = false
 	d.tempShape = moho:NewShapeProperties() or MOHO.MohoGlobals.NewShapeProperties
 	d.userPath = moho:UserContentDir()
@@ -405,10 +412,10 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 
 	l:AddPadding(-12)
 	l:Unindent(8)
-	l:AddPadding(-12) ---14 (if modeBut)
+	l:AddPadding(-12) ---14 (if modeButtons)
  
 	l:PushV(LM.GUI.ALIGN_LEFT, 0)
-		--l:AddPadding(-4) -- Comment if modeBut
+		--l:AddPadding(-4) -- Comment if modeButtons
 		l:PushV(LM.GUI.ALIGN_FILL, 0) -- A parent set to FILL seems necessary to allow clipping bellow!
 			l:Indent(6)
 			l:PushH(LM.GUI.ALIGN_LEFT, 0) -- Adaptative menu
@@ -426,34 +433,36 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			l:Pop() --H
 
 			l:Indent(8)
-			l:AddPadding(d.large and -26 * textFacH or -24) -- Used to be -27 or -22 for ShortButton
+			l:AddPadding(d.large and -22 * textFacH or -22)
 			l:PushH(LM.GUI.ALIGN_CENTER, 0)
 				if not LS_Shapes.helpViewed and LS_Shapes.beginnerMode then
-					d.clue = LM.GUI.DynamicText("👈", 0)
-					l:AddChild(d.clue, LM.GUI.ALIGN_LEFT, 2)
-					l:AddPadding(-4)
+					d.clue = LM.GUI.DynamicText("👈", 24)
+					l:AddChild(d.clue, LM.GUI.ALIGN_LEFT, 0)
+				else
+					l:AddPadding(24)
 				end
-				l:AddPadding(9)
-				d.modeBut = LM.GUI.Button("    MODE    ", self.MODE)
-				d.modeBut:SetAltMessage(self.MODE_ALT)
-				l:AddChild(d.modeBut)
+
+				d.modeButtons = {}
+				table.insert(d.modeButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_mode_0", MOHO.Localize(""), true, self.MODE1, true))
+				table.insert(d.modeButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_mode_2", MOHO.Localize("/LS/Shapes/STYLE=STYLE Mode"), true, self.MODE2, true))
+				table.insert(d.modeButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_mode_3", MOHO.Localize("/LS/Shapes/GROUP=GROUP Mode"), true, self.MODE3, true))
+				for i, but in ipairs(d.modeButtons) do
+					but.ls_fPath = LS_Shapes.resources
+					but.ls_fBase = "ls_mode_" .. i
+					if i > 1 then but:SetShiftMessage(self["MODE" .. i ..  "_SHIFT"]) end
+					l:AddChild(but)
+				end
+				l:AddPadding(12)
 			l:Pop() --H
 			l:AddPadding(3)
 		l:Pop() --V
 		l:PushH(LM.GUI.ALIGN_LEFT, 0)
-			if LS_Shapes.showPreview then
-				d.itemPreview = MOHO.MeshPreview(butW + butL + padH * 2, d.large and 24 or butW + butL + padH * 2)
-				l:AddChild(d.itemPreview)
-			else
-				d.itemNameLabel = LM.GUI.DynamicText("    ", (butW + butL + padH * 2) - 1)
-				d.itemNameLabel:SetValue("  🏷") -- Set labels text this way for full control over width.
-				d.itemNameLabel:SetToolTip(MOHO.Localize("/Windows/Style/Name=Name")) -- .. " (Tab key to confirm)"
-				l:AddChild(d.itemNameLabel, LM.GUI.ALIGN_CENTER)
-			end
+			d.itemPreview = MOHO.MeshPreview(butW + butL + padH * 2, d.large and 24 or butW + butL + padH * 2)
+			l:AddChild(d.itemPreview)
 
 			d.itemVisCheck = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_item_vis_1", "", true, self.VIS, false) --"ls_item_vis_" .. (math.random() < 0.5 and 0 or math.random(1, 5))
 			d.itemVisCheck:SetAltMessage(self.VIS_ALT)
-			d.itemName = LM.GUI.TextControl(mainW - d.itemVisCheck:Width() - (LS_Shapes.showPreview and 3 or 2), "Sel. Item Name", self.NAME, -1) --20240207-2030: wat? -1 instead of LM.GUI.FIELD_TEXT seems to make the enter key work??
+			d.itemName = LM.GUI.TextControl(mainW - d.itemVisCheck:Width() - 3, "Sel. Item Name", self.NAME, -1) --20240207-2030: wat? -1 instead of LM.GUI.FIELD_TEXT seems to make the enter key work??
 			d.itemName:SetValue("")
 			l:AddChild(d.itemName, LM.GUI.ALIGN_FILL, 0)
 			l:AddChild(d.itemVisCheck, LM.GUI.ALIGN_FILL, 0)
@@ -480,7 +489,7 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				l:AddChild(d.raise, LM.GUI.ALIGN_FILL, 0)
 
 				l:AddPadding(2)
-				d.animOrder = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_order_anim" .. (d.large and "_lg" or ""), "", true, self.ANIMORDER, true)
+				d.animOrder = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_order_anim", "", true, self.ANIMORDER, true)
 				d.animOrder:SetAltMessage(self.ANIMORDER_ALT)
 				d.animOrder:SetToolTip(MOHO.Localize("/LS/Shapes/AnimatedShapeOrder=Animated Shape Order" .. " (<alt> " .. MOHO.Localize("/Windows/Style/Reset=Reset") .. ")"))
 				d.animOrder.prop = {v = 11, pro = true, tooltip = false} table.insert(d.w, d.animOrder)
@@ -517,12 +526,17 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				l:AddChild(LM.GUI.TextList(butW + butL, 1, 0), LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(4)
 
-				d.mergeBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_shape_merge", MOHO.Localize("/Scripts/Tool/SelectShape/MergeCluster=Merge a Liquid Shape into a single shape"), false, self.MERGE, true)
-				d.mergeBut.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.mergeBut)
-				l:AddChild(d.mergeBut, LM.GUI.ALIGN_FILL, 0)
+				d.mergeMeshesBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_merge_meshes", MOHO.Localize("/LS/Shapes/MergeMeshes=Merge selected vector layers (<alt> Delete souces)"), false, self.MERGE_MESHES, true)
+				d.mergeMeshesBut:SetAltMessage(self.MERGE_MESHES_ALT)
+				d.mergeMeshesBut.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.mergeMeshesBut)
+				l:AddChild(d.mergeMeshesBut, LM.GUI.ALIGN_FILL, 0)
+				--l:AddPadding(-1)
+				d.mergeShapesBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_merge_shapes",MOHO.Localize("/Scripts/Tool/SelectShape/MergeCluster=Merge a Liquid Shape into a single shape"), false, self.MERGE_SHAPES, true)
+				d.mergeShapesBut.prop = {v = 14, pro = true, tooltip = false} table.insert(d.w, d.mergeShapesBut)
+				l:AddChild(d.mergeShapesBut, LM.GUI.ALIGN_FILL, 0)
 				l:AddPadding(3)
 
-				d.deleteBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_delete", MOHO.Localize("/Windows/Style/Delete=Delete"), false, self.DELETE, true) --"<alt> Delete entire Liquid Shape"? 
+				d.deleteBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_delete", MOHO.Localize("/Windows/Style/Delete=Delete"), false, self.DELETE, true)
 				d.deleteBut:SetAltMessage(self.DELETE_ALT)
 				l:AddChild(d.deleteBut, LM.GUI.ALIGN_FILL, 0)
 
@@ -670,14 +684,14 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				
 				l:AddPadding(4)
 				d.autoInkBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_autoink" .. (d.large and "_lg" or ""), "", true, self.AUTOINK, true)
-				d.autoInkBut:SetShiftMessage(self.AUTOINK_SHIFT)
-				d.autoInkBut:SetCtrlMessage(self.AUTOINK_CTRL)
-				d.autoInkBut:SetAltMessage(self.AUTOINK_ALT)
+				d.autoInkBut:SetShiftMessage(self.AUTOINK_SHIFT) -- One-shot AutoInk
+				d.autoInkBut:SetCtrlMessage(self.AUTOINK_CTRL) -- Keep active
+				d.autoInkBut:SetAltMessage(self.AUTOINK_ALT) -- Set up
 				l:AddChild(d.autoInkBut, LM.GUI.ALIGN_LEFT, 0)
 				
 				l:AddPadding(2)
 				l:AddChild(LM.GUI.Divider(true), LM.GUI.ALIGN_FILL, 0)
-				l:AddPadding(2)
+				l:AddPadding(1)
 
 				d.createButtons = {}
 				table.insert(d.createButtons, LM.GUI.ImageButton(LS_Shapes.resources .. "ls_create_fill", "", false, self.FILLED, true))
@@ -688,10 +702,12 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 				for i, but in ipairs(d.createButtons) do
 					l:PushV(LM.GUI.ALIGN_CENTER, 0)
 						l:AddChild(but, LM.GUI.ALIGN_FILL, 0)
-						if LS_Shapes.largeButtons then l:AddChild(LM.GUI.TextList(butW + butL, 0, 0), LM.GUI.ALIGN_CENTER, 0) end
+						if LS_Shapes.largeButtons then
+							l:AddChild(LM.GUI.TextList(butW + butL, 0, 0), LM.GUI.ALIGN_CENTER, 0)
+						end
 					l:Pop() --V
 					but:SetAltMessage(self.FILLED + (i * 2 - 1))
-					l:AddPadding(i < #d.createButtons and 1 or 0)
+					l:AddPadding((i < #d.createButtons and d.large) and 0 or 1)
 				end
 				l:AddPadding(1)
 			l:Pop() --H
@@ -929,7 +945,8 @@ function LS_ShapesDialog:new(moho) --print("LS_ShapesDialog:new(" .. tostring(mo
 			l:AddPadding(-3 + (d.large and 1 or 0))
 			l:PushH(LM.GUI.ALIGN_FILL, 3)
 				l:AddPadding(-1)
-				d.infoBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_infobar" .. (d.large and "_lg" or ""), "Copy Info", true, self.INFO, true)
+				d.infoBut = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_infobar" .. (d.large and "_lg" or ""), MOHO.Localize("/LS/Shapes/CopyInfo=Copy Info (<alt> Open Help...)"), true, self.INFO, true)
+				d.infoBut:SetAltMessage(self.INFO_ALT)
 				l:AddChild(d.infoBut, LM.GUI.ALIGN_CENTER, 0)
 				d.infobar = LM.GUI.DynamicText("ℹ  Room For Some Inform...", 0) d.infobar:Enable(false)
 				l:AddChild(d.infobar, LM.GUI.ALIGN_CENTER, 4)
@@ -959,9 +976,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	local tool = _G[toolName] --print(toolName, ", ", tool:Name(), ", ", tool.dragMode)
 	local toolsDisabled = moho:DisableDrawingTools()
 	local mode = LS_Shapes.mode
-	local moded = self.isNewRun or mode ~= self.mode
-	local modes = {[0] = "/Windows/Style/DefaultsForNewShapes=DEFAULTS (For new shapes)", "/Windows/Style/SHAPE=SHAPE", "/Windows/Style/STYLE=STYLE", "/LS/Shapes/GROUP=GROUP (For point groups)"}
-	local multiModed = false
+	local moded = false -- Shortcut for `LS_Shapes.mode ~= self.mode` (Useless until the actual assignment below!)
+	local multiModed = false -- Shortcut for `LS_Shapes.multiMode ~= self.multiMode` (Useless until the actual assignment below!)
 	local prevSelID = LM_SelectShape and LM_SelectShape.prevSelID or -1
 	local userGotID = (prevSelID ~= self.prevSelID and prevSelID > -1) -- Did the user click a new shape with the tool? This will be useful for better auto-mode management
 
@@ -998,7 +1014,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	local styleUUIDToShow = styleIsEdit and styleUUID or (styleSelID > - 1 and styleSelUUID or styleUUID)
 	local styleTable = {}
 	local fillCol, lineCol = moho:NewShapeFillColor(), moho:NewShapeLineColor()
-	local brush = doc and style and tostring(style.fBrushName:Buffer():gsub("%.[^.]+$", "")) or ""
+	local brushName = (doc and style and style.fBrushName) and style.fBrushName:Buffer() -- Split lookup so Buffer() can be type-checked before gsub
+	local brush = (type(brushName) == "string") and brushName:gsub("%.[^.]+$", "") or ""
 	LS_Shapes:Log("START", moho) --LS_Shapes:LogTime(true)
 
 	if (style ~= nil) then
@@ -1026,7 +1043,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			self.info[2] = (doc and moho:DrawingMesh()) and self.info.n .. math.floor(moho:CountShapes()) or nil
 			self.info[3] = nil; self.info[4] = nil -- NOTE: Ensure next index/es of a potentially nil one is also nil to prevent concat errors!
 		else
-			LS_Shapes.mode = 2
+			if not self.locked then LS_Shapes.mode = 2 end
 			self.itemName:SetValue(styleName or "?")
 			self.info[1] = self.info[1] or ""
 			self.info[2] = self.info.id .. styleID --self.info[2] = shapeLUID > -1 and self.info.id .. shapeLUID or self.info.id .. "?" --string.format("%d", shape:ShapeID())
@@ -1037,7 +1054,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 	end
 
-	local layer = moho.layer
+	local layer = doc and moho.layer
+	local layerSelCount = doc and doc:CountSelectedLayers() or 1
 	local layerUUID = doc and layer:UUID()
 	local lFrame = doc and moho.layerFrame
 	local lFrameAlt = doc and moho.frame + (layer and layer:TotalTimingOffset() or 0)
@@ -1063,18 +1081,18 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 
 	if self.menu1:CountItems() < 1 then -- Build/Rebuild Main Menu
 		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/ForceStyleWindowSync=Force Style Window Sync"), 0, self.MAINMENU)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/IgnoreNonRegularVectorLayers=Ignore Non-Regular Vectors"), 0, self.MAINMENU + 1)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/UseDynamicPreview=Use Dynamic Preview"), 0, self.MAINMENU + 1)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/IgnoreNonRegularVectorLayers=Ignore Non-Regular Vectors"), 0, self.MAINMENU + 2)
 		--self.menu1:AddItem(MOHO.Localize("/LS/Shapes/AsleepWhileUsingDrawingTools=Asleep While Using Drawing Tools"), 0, self.MAINMENU + 2) -- & Click To Awake? -- TBC
 		self.menu1:AddItem("", 0, 0)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/OpenOnStartup=Open On Startup"), 0, self.MAINMENU + 2)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/ShowInTools=Show In \"Tools\" Palette"), 0, self.MAINMENU + 3)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/BeginnersMode=Beginner's Mode") .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/Tooltippy=Tooltippy") .. ")" or ""), 0, self.MAINMENU + 4)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/DebugMode=Debug Mode..."), 0, self.MAINMENU + 5)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/OpenOnStartup=Open On Startup"), 0, self.MAINMENU + 3)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/ShowInTools=Show In \"Tools\" Palette"), 0, self.MAINMENU + 4)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/BeginnersMode=Beginner's Mode") .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/Tooltippy=Tooltippy") .. ")" or ""), 0, self.MAINMENU + 5)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/DebugMode=Debug Mode..."), 0, self.MAINMENU + 6)
 		self.menu1:AddItem("", 0, 0)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/AdvancedMode=Advanced" .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/CreationControls=Creation Controls") .. ")" or "")), 0, self.MAINMENU + 6) self.menu1:SetEnabled(self.MAINMENU + 6, true)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/UseLargeButtons=Use Large Buttons") .. (LS_Shapes.largeButtons == 0 and " [Auto]" or ""), 0, self.MAINMENU + 7)
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/UseLargePalette=Use Large Palette (%d Items)"):match("[^%(]+"), 0, self.MAINMENU + 8) --MOHO.Localize("/Dialogs/ExportSettings/HalfDimensions=Use Large Palette (%dx%d)"):match("[^%(]+")
-		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/ShowThumbnailPreview=Show Thumbnail Preview"), 0, self.MAINMENU + 9)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/AdvancedMode=Advanced" .. (LS_Shapes.beginnerMode and " (" .. MOHO.Localize("/LS/Shapes/CreationControls=Creation Controls") .. ")" or "")), 0, self.MAINMENU + 7); self.menu1:SetEnabled(self.MAINMENU + 7, true)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/UseLargeButtons=Use Large Buttons") .. (LS_Shapes.largeButtons == 0 and " [Auto]" or ""), 0, self.MAINMENU + 8)
+		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/UseLargePalette=Use Large Palette (%d Items)"):match("[^%(]+"), 0, self.MAINMENU + 9) --MOHO.Localize("/Dialogs/ExportSettings/HalfDimensions=Use Large Palette (%dx%d)"):match("[^%(]+")
 		self.menu1:AddItem(MOHO.Localize("/Windows/LayerComps/ShowComp=Show") .. " " .. "Infobar", 0, self.MAINMENU + 10)
 		self.menu1:AddItem("", 0, 0)
 		self.menu1:AddItem(MOHO.Localize("/LS/Shapes/RestoreDefaults=Restore Defaults") .. " [?]", 0, self.MAINMENU + 11)
@@ -1101,21 +1119,20 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	---[[20231014-1955: Try to move all this to DoLayout/HandleMessage? They may not need to be updated all the time after all...
 	--if (self.msg >= self.MAINMENU and self.msg <= self.MAINMENU + self:CountRealItems(self.menu1) - 1) then -- Do nothing else than update the menu?
 		self.menu1:SetChecked(self.MAINMENU, LS_Shapes.syncWithStyle)
-		self.menu1:SetChecked(self.MAINMENU + 1, LS_Shapes.ignoreNonRegular)
-		self.menu1:SetChecked(self.MAINMENU + 2, LS_Shapes.openOnStartup)
-		self.menu1:SetChecked(self.MAINMENU + 3, LS_Shapes.showInTools)
-		self.menu1:SetChecked(self.MAINMENU + 4, LS_Shapes.beginnerMode)
-		self.menu1:SetChecked(self.MAINMENU + 5, LS_Shapes.debugMode)
-		self.menu1:SetChecked(self.MAINMENU + 6, LS_Shapes.advanced)
-		self.menu1:SetChecked(self.MAINMENU + 7, LS_Shapes.largeButtons == 0 and self.large or LS_Shapes.largeButtons == 1)
-		self.menu1:SetChecked(self.MAINMENU + 8, LS_Shapes.largePalette)
-		self.menu1:SetChecked(self.MAINMENU + 9, LS_Shapes.showPreview)
+		self.menu1:SetChecked(self.MAINMENU + 1, LS_Shapes.dynamicPreview)
+		self.menu1:SetChecked(self.MAINMENU + 2, LS_Shapes.ignoreNonRegular)
+		self.menu1:SetChecked(self.MAINMENU + 3, LS_Shapes.openOnStartup)
+		self.menu1:SetChecked(self.MAINMENU + 4, LS_Shapes.showInTools)
+		self.menu1:SetChecked(self.MAINMENU + 5, LS_Shapes.beginnerMode)
+		self.menu1:SetChecked(self.MAINMENU + 6, LS_Shapes.debugMode)
+		self.menu1:SetChecked(self.MAINMENU + 7, LS_Shapes.advanced)
+		self.menu1:SetChecked(self.MAINMENU + 8, LS_Shapes.largeButtons == 0 and self.large or LS_Shapes.largeButtons == 1)
+		self.menu1:SetChecked(self.MAINMENU + 9, LS_Shapes.largePalette)
 		self.menu1:SetChecked(self.MAINMENU + 10, LS_Shapes.showInfobar)
 		--helper:delete() return
 	--end
 	--]]
 
-	--self.itemNameLabel:Enable(true)
 	if LS_Shapes.advanced then
 		if self.swatchMenu:CountItems() == 0 then
 			self.swatchMenu:AddItem(MOHO.Localize("/Dialogs/BrushPicker/None=None"), 0, self.SELECTSWATCH)
@@ -1220,7 +1237,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			--d.brushMenu:InsertItem(3, MOHO.Localize("/Windows/Style/None=<None>"), 0, self.SELECTBRUSH + 2)
 		end
 
-		self.autoInkBut:SetToolTip(LS_Shapes.mode < 3 and string.format(MOHO.Localize("/LS/Shapes/AutoInk=Auto-Ink [%g%%,%g%%] (<shift> Keep Active, <ctrl> Set, <alt> Reset)"), LS_Shapes.Round(LS_Shapes.autoInkS, 1), LS_Shapes.Round(LS_Shapes.autoInkV, 1)) or "")
+		self.autoInkBut:SetToolTip(LS_Shapes.mode < 3 and (LS_Shapes.useHsv and string.format(MOHO.Localize("/LS/Shapes/AutoInkTip=Auto-Ink [%g%%,%g%%] (<shift> Keep Active, <ctrl> Set, <alt> Reset)"), LS_Shapes.Round(LS_Shapes.autoInkS, 1), LS_Shapes.Round(LS_Shapes.autoInkV, 1)) or MOHO.Localize("/LS/Shapes/AutoInkWarn=Auto-Ink (Requires HSB mode)")) or "")
 		self.swapColBut:Enable(LS_Shapes.mode ~= 3 and not LM.ColorOps:SameColor(fillCol, lineCol))
 		self.brushMenu:UncheckAll()
 		self.brushMenu:SetCheckedLabel(brush, true)
@@ -1244,8 +1261,10 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	--self.menu2Popup:Enable(self.menu2Popup and self.menu2:CountItems() > 0 or false)
 	if (mesh == nil) or ((lDrawing and lDrawing:IsCurver()) or (lDrawing:IsWarpLayer() and (lDrawing:ContinuousTriangulation() or LS_Shapes.ignoreNonRegular))) then -- Disable everything irrelevant if no valid/drawing layer is active ("Ignore Non-Regular" makes e.g. non-continuously-triangulated layers be also ignored) -- SEC. NO LAYER
 		--l:Enable(false) -- Used classic enable/disable method due to this causes unwanted blinking at frame change and so...
+		for i, but in ipairs(self.modeButtons) do
+			but:Enable(false)
+		end
 		self.menu1Popup:Enable(true)
-		self.modeBut:Enable(false)
 		self.itemName:Enable(false)
 		self.itemName:SetValue("")
 		self.itemVisCheck:Enable(false)
@@ -1264,7 +1283,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		self.combineBlendBut:SetValue(false)
 		self.combineBlend:Enable(false)
 		self.combineBlend:SetValue(0)
-		self.mergeBut:Enable(false)
+		self.mergeMeshesBut:Enable(false)
+		self.mergeShapesBut:Enable(false)
 		self.baseBut:Enable(false)
 		self.baseBut:SetValue(false)
 		self.topBut:Enable(false)
@@ -1280,7 +1300,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		self.copyBut:Enable(true)
 		self.pasteBut:Enable((self.copiedStyle and true or false) or (self.copiedColor and true or false))
 		self.resetBut:Enable(true)
-		if (LS_Shapes.showPreview and self.layerUUID and self.layerUUID ~= layerUUID) then
+		if (self.layerUUID and self.layerUUID ~= layerUUID) then
 			self:UpdateItem(moho) -- Clear itemPreview
 		end
 
@@ -1350,10 +1370,9 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 
 		if (doc == nil) then -- Disable everything else irrelevant if there is no document open
-			self.menu1:SetEnabled(self.MAINMENU + 6, false) -- Advanced (Creation Controls)
-			self.menu1:SetEnabled(self.MAINMENU + 7, false) -- Use Large Buttons
-			self.menu1:SetEnabled(self.MAINMENU + 8, false) -- Use Large Palette
-			self.menu1:SetEnabled(self.MAINMENU + 9, false) -- Show Thumbnail Preview
+			self.menu1:SetEnabled(self.MAINMENU + 7, false) -- Advanced (Creation Controls)
+			self.menu1:SetEnabled(self.MAINMENU + 8, false) -- Use Large Buttons
+			self.menu1:SetEnabled(self.MAINMENU + 9, false) -- Use Large Palette
 			self.menu1:SetEnabled(self.MAINMENU + 10, false) -- Show Infobar
 			self.copyBut:Enable(false)
 			self.pasteBut:Enable(false)
@@ -1391,12 +1410,13 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		mesh.ls_fGroups = mesh and mesh.ls_fGroups or {old = {}}
 
 		--l:Enable(true) -- Used classic enable/disable method due to this causes unwanted blinking at frame change and so
-		self.menu1:SetEnabled(self.MAINMENU + 6, true) -- Advanced (Creation Controls)
-		self.menu1:SetEnabled(self.MAINMENU + 7, true) -- Use Large Buttons
-		self.menu1:SetEnabled(self.MAINMENU + 8, true) -- Use Large Palette
-		self.menu1:SetEnabled(self.MAINMENU + 9, true) -- Show Thumbnail Preview
+		for i, but in ipairs(self.modeButtons) do
+			but:Enable(true)
+		end
+		self.menu1:SetEnabled(self.MAINMENU + 7, true) -- Advanced (Creation Controls)
+		self.menu1:SetEnabled(self.MAINMENU + 8, true) -- Use Large Buttons
+		self.menu1:SetEnabled(self.MAINMENU + 9, true) -- Use Large Palette
 		self.menu1:SetEnabled(self.MAINMENU + 10, true) -- Show Infobar
-		self.modeBut:Enable(true)
 		self.pasteBut:Enable((self.copiedStyle and true or false) or (self.copiedColor and true or false))
 		--[[20231208-0555: Here seems to be the problem with the unnecesary shape list refreshing upon frame change: STUDY!
 		if (LS_Shapes.mode ~= self.mode) then
@@ -1575,7 +1595,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	local shapeTable = {}
 
 	if (shape ~= nil) then -- Shape/s selected... -- SEC. SHAPE
-		LS_Shapes.mode = 1
+		if not self.locked then LS_Shapes.mode = 1 end
 		style1, style2 = shape.fInheritedStyle, shape.fInheritedStyle2
 		style1UUID, style2UUID = style1 and style1.fUUID:Buffer() or nil, style2 and style2.fUUID:Buffer() or nil
 		style1ID, style2ID = LS_Shapes:StyleID(doc, style1), LS_Shapes:StyleID(doc, style2)
@@ -1617,12 +1637,12 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 					end
 					self.baseBut:Enable(position > 1)
 					self.topBut:Enable(position < total)
-					self.mergeBut:Enable(true)
+					self.mergeShapesBut:Enable(layerSelCount < 2)
 					self.info[4] = self.info.liq .. position .. "/" .. total
 				else
 					self.baseBut:Enable(false)
 					self.topBut:Enable(false)
-					self.mergeBut:Enable(shapeSelCount > 1)
+					self.mergeShapesBut:Enable(layerSelCount < 2 and shapeSelCount > 1)
 					self.info[4] = nil
 				end
 			--else
@@ -1630,10 +1650,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			--end
 		end
 
-		if LS_Shapes.showPreview then
-			self.itemPreview:Enable(true)
-		end
-
+		self.itemPreview:Enable(true)
 		if LS_Shapes.advanced then
 			self.fillCheck:SetValue(shape.fHasFill)
 			self.fillCheck:Enable(shape.fFillAllowed)
@@ -1667,14 +1684,14 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		self.info[1] = ""
 		self.info[2] = shapeLUID > -1 and self.info.id .. shapeLUID or self.info.id .. "?"
 		self.info[3] = shapeCount > 0 and self.info.n .. shapeSelCount .. "/" .. shapeCount or shapeCount
-		--[[202401160210: Moved bellow in order to allow updates upon deselecting and more...
-		if LS_Shapes.showPreview and not self.shape or self.shape ~= shape then
+		--[[20240116-0210: Moved bellow in order to allow updates upon deselecting and more...
+		if not self.shape or self.shape ~= shape then
 			self:UpdateItem(moho, shape, false) --20240103-0448: Had to avoid draw fills due to a last minute weird behavior upon undoing after modifyig shapes! (TODO & TBO!)
 			--self:UpdateBrush(moho, shape) -- It seems LM_MeshPreview widget doesn't display brushes. Oh, well...
 		end
 		--]]
 	else -- No shape selected... -- SEC. NO SHAPE
-		LS_Shapes.mode = (LS_Shapes.mode == 2 or LS_Shapes.mode == 3) and LS_Shapes.mode or 0
+		if not self.locked then LS_Shapes.mode = (LS_Shapes.mode == 2 or LS_Shapes.mode == 3) and LS_Shapes.mode or 0 end
 		if (pro) then
 			self.combineNormal:Enable(false)
 			self.combineNormal:SetValue(false)
@@ -1692,13 +1709,10 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			self.combineBlend:SetValue(0.0)
 			self.baseBut:Enable(false)
 			self.topBut:Enable(false)
-			self.mergeBut:Enable(false)
+			self.mergeShapesBut:Enable(false)
 		end
 
-		if LS_Shapes.showPreview then
-			self.itemPreview:Enable(false)
-		end
-
+		self.itemPreview:Enable(false)
 		if LS_Shapes.advanced then
 			self.fillCheck:SetValue(true)
 			self.fillCheck:Enable(false)
@@ -1735,8 +1749,6 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 	end
 
-	self.modeBut:SetLabel(MOHO.Localize(modes[LS_Shapes.mode]):gsub("%s+%b()", ""), false)
-
 	if self.info.upd then
 		self.infoText = table.concat(self.info, self.info.sep or " · "):gsub("^" .. self.info.sep .. " *", "")
 		self.info.cb = self.infoText
@@ -1755,11 +1767,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		if self.infobar then
 			self.infobar:SetValue("")
 		end
-		if LS_Shapes.showPreview then
-			self.itemPreview:SetToolTip(self.infoText)
-		else
-			self.itemNameLabel:SetToolTip(MOHO.Localize("/Windows/Style/Name=Name") .. " (" .. self.infoText .. ")")
-		end
+		self.itemPreview:SetToolTip(MOHO.Localize("/LS/Info=Info: " .. self.infoText))
 	end
 
 	if self.skipBlock == true then --if self.skipBlock == true and toolName:find("SelectPoints") then -- 20231007-1730: Perform ONLY widget updates above when called from HandlMessage/UpdateUI in order to avoid entering into endless loop!
@@ -1830,20 +1838,18 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 		self.skipBlock = false --local t1b = os.clock() print(string.format("New: %.4f s", t1b - t1a))
 
-		if LS_Shapes.showPreview then
-			local shape = shape or self.tempShape -- Start of item preview update block
-			if (shape ~= nil) then
-				local bbMin, bbMax = LM.Vector2:new_local(), LM.Vector2:new_local() shape:ShapeBounds(bbMin, bbMax, 0) --tonumber(string.format("%.3f", exact)
-				--local bbChanged = math.max(math.abs(bbMin.x - self.bbMin.x), math.abs(bbMin.y - self.bbMin.y), math.abs(bbMax.x - self.bbMax.x),math.abs(bbMax.y - self.bbMax.y)) >= margin
-				local fc, lc, lw, hf, ho, hp, eo, er, es = shape.fMyStyle.fFillCol:GetValue(0), shape.fMyStyle.fLineCol:GetValue(0), shape.fMyStyle.fLineWidth, tostring(shape.fHasFill), tostring(shape.fHasOutline), tostring(shape:HasPositionDependentStyles()), shape.fEffectOffset:GetValue(0), shape.fEffectRotation:GetValue(0), shape.fEffectScale:GetValue(0)
-				shapeTable[-1] = math.floor(bbMin.x*10+.5)/10 .. math.floor(bbMin.y*10+.5)/10 .. math.floor(bbMax.x*10+.5)/10 .. math.floor(bbMax.y*10+.5)/10 .. fc.r .. fc.g .. fc.b .. fc.a .. lc.r .. lc.g .. lc.b .. lc.a .. lw .. hf .. ho .. hp .. eo.x .. eo.y .. er ..es .. shape.fInheritedStyleName:Buffer() .. shape.fInheritedStyleName2:Buffer() .. tostring(shape.fHidden)
-				--print(tostring(self.shapeTable[-1])) --print(tostring(shapeTable[-1]))
+		local shape = shape or self.tempShape -- Start of item preview update block
+		if (shape ~= nil) then
+			local bbMin, bbMax = LM.Vector2:new_local(), LM.Vector2:new_local() shape:ShapeBounds(bbMin, bbMax, 0) --tonumber(string.format("%.3f", exact)
+			--local bbChanged = math.max(math.abs(bbMin.x - self.bbMin.x), math.abs(bbMin.y - self.bbMin.y), math.abs(bbMax.x - self.bbMax.x),math.abs(bbMax.y - self.bbMax.y)) >= margin
+			local fc, lc, lw, hf, ho, hp, eo, er, es = shape.fMyStyle.fFillCol:GetValue(0), shape.fMyStyle.fLineCol:GetValue(0), shape.fMyStyle.fLineWidth, tostring(shape.fHasFill), tostring(shape.fHasOutline), tostring(shape:HasPositionDependentStyles()), shape.fEffectOffset:GetValue(0), shape.fEffectRotation:GetValue(0), shape.fEffectScale:GetValue(0)
+			shapeTable[-1] = math.floor(bbMin.x*10+.5)/10 .. math.floor(bbMin.y*10+.5)/10 .. math.floor(bbMax.x*10+.5)/10 .. math.floor(bbMax.y*10+.5)/10 .. fc.r .. fc.g .. fc.b .. fc.a .. lc.r .. lc.g .. lc.b .. lc.a .. lw .. hf .. ho .. hp .. eo.x .. eo.y .. er ..es .. shape.fInheritedStyleName:Buffer() .. shape.fInheritedStyleName2:Buffer() .. tostring(shape.fHidden)
+			--print(tostring(self.shapeTable[-1])) --print(tostring(shapeTable[-1]))
 
-				if (self.layerUUID and self.layerUUID ~= layerUUID) or (self.shape and self.shape ~= shape) or (self.shapeTable[-1] and self.shapeTable[-1] ~= shapeTable[-1]) or (shape and not self.shape) or (LS_Shapes.mode ~= self.mode) then
-					--print(math.floor(bbMin.x*10+.5)/10 .. ", " .. math.floor(bbMin.y*10+.5)/10 .. ", " .. math.floor(bbMax.x*10+.5)/10 .. ", " .. math.floor(bbMax.y*10+.5)/10 .. " Selected Shape Preview Update!")
-					self:UpdateItem(moho, shape, true) --20240103-0448: Had to avoid draw fills due to a last minute weird behavior upon undoing after modifyig shapes! (TBO: ENABLED AGAIN)
-					--self:UpdateBrush(moho, shape) -- It seems LM_MeshPreview widget doesn't display brushes. Oh, well...
-				end
+			if (self.layerUUID and self.layerUUID ~= layerUUID) or (self.shape and self.shape ~= shape) or (self.shapeTable[-1] and self.shapeTable[-1] ~= shapeTable[-1]) or (shape and not self.shape) or (LS_Shapes.mode ~= self.mode) then
+				--print(math.floor(bbMin.x*10+.5)/10 .. ", " .. math.floor(bbMin.y*10+.5)/10 .. ", " .. math.floor(bbMax.x*10+.5)/10 .. ", " .. math.floor(bbMax.y*10+.5)/10 .. " Selected Shape Preview Update!")
+				self:UpdateItem(moho, shape, true) --20240103-0448: Had to avoid draw fills due to a last minute weird behavior upon undoing after modifyig shapes! (TBO: ENABLED AGAIN)
+				--self:UpdateBrush(moho, shape) -- It seems LM_MeshPreview widget doesn't display brushes. Oh, well...
 			end
 		end
 
@@ -1893,6 +1899,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	elseif LS_Shapes.mode == 2 then -- STYLE Mode -- SEC. St. Mode
 		self.skipBlock = true --local t1a = os.clock() -- Skip unnecessay HandleMessage parts during the whole refresh
 		local currentCount, desiredCount = itemCount, styleCount + 1 -- +1 for index 0 being always reserved to <None>
+		local styleStates = {[-1] = "/LS/Shapes/StyleStateIndicator=Style State Indicator", [0] = "/LS/Shapes/StyleUnused=Style State: Unused", [1] = "/LS/Shapes/StyleUsed=Style State: Used", [2] = "/LS/Shapes/StyleMixed=Style State: Used/Unused", [3] = "/LS/Shapes/StyleEdit=Style State: Editing (Exit)"}
 		local listIndex = 1 -- 1 cause index 0 in the list being always reserved to <None>
 		--local fStyles = {}
 		--lDrawing.ls_fStyles = {}
@@ -1948,7 +1955,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 			--lDrawing.ls_fStyles[listIndex] = itemLabel -- Save a duplicate in layer for potential future comparison?
 			listIndex = listIndex + 1 -- Increment independently of index
 		end
-		self.itemState = styleIsEdit and 3 or (self.itemState == -1 and 0 or self.itemState)
+		self.itemState = styleIsEdit and 3 or self.itemState --self.itemState = styleIsEdit and 3 or (self.itemState == -1 and 0 or self.itemState)
 
 		-- 3) Restore item selection (20261120: Dispensable block?)
 		if self.itemList:SelItem() ~= styleID then
@@ -1958,16 +1965,14 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 		self.skipBlock = false --local t1b = os.clock() print(string.format("New: %.4f s", t1b - t1a))
 
-		if LS_Shapes.showPreview then
-			if (style ~= nil) then -- Start of item preview update block
-				local fc, lc, lw, df, dl, dw, bn = style.fFillCol.value, style.fLineCol.value, style.fLineWidth, tostring(style.fDefineFillCol), tostring(style.fDefineLineCol), tostring(style.fDefineLineWidth), style.fBrushName:Buffer()
-				styleTable[-1] = fc.r .. fc.g .. fc.b .. fc.a .. lc.r .. lc.g .. lc.b .. lc.a .. lw .. df .. dl .. dw .. bn
-			end
-			if (self.layerUUID and self.layerUUID ~= layerUUID) or (self.styleSel and self.styleSel ~= styleSel) or (self.style and self.style ~= style) or (self.styleTable[-1] and self.styleTable[-1] ~= styleTable[-1]) or (style and not self.style) or (LS_Shapes.mode ~= self.mode) then --print("Style Preview Update!")
-				--self.tempShape.fMyStyle = style
-				self:UpdateItem(moho, styleIsEdit and style or styleSel, true) --20240103-0448: Had to avoid draw fills due to a last minute weird behavior upon undoing after modifyig shapes! (TBO: ENABLED AGAIN)
-				--self:UpdateBrush(moho, shape) -- It seems LM_MeshPreview widget doesn't display brushes. Oh, well...
-			end
+		if (style ~= nil) then -- Start of item preview update block
+			local fc, lc, lw, df, dl, dw, bn = style.fFillCol.value, style.fLineCol.value, style.fLineWidth, tostring(style.fDefineFillCol), tostring(style.fDefineLineCol), tostring(style.fDefineLineWidth), style.fBrushName:Buffer() or ""
+			styleTable[-1] = fc.r .. fc.g .. fc.b .. fc.a .. lc.r .. lc.g .. lc.b .. lc.a .. lw .. df .. dl .. dw .. bn
+		end
+		if (self.layerUUID and self.layerUUID ~= layerUUID) or (self.styleSel and self.styleSel ~= styleSel) or (self.style and self.style ~= style) or (self.styleTable[-1] and self.styleTable[-1] ~= styleTable[-1]) or (style and not self.style) or (LS_Shapes.mode ~= self.mode) then --print("Style Preview Update!")
+			--self.tempShape.fMyStyle = style
+			self:UpdateItem(moho, styleIsEdit and style or styleSel, true) --20240103-0448: Had to avoid draw fills due to a last minute weird behavior upon undoing after modifyig shapes! (TBO: ENABLED AGAIN)
+			--self:UpdateBrush(moho, shape) -- It seems LM_MeshPreview widget doesn't display brushes. Oh, well...
 		end
 
 		self.skipBlock = true -- Start of item selection block
@@ -2017,8 +2022,8 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		self.itemName:Enable(self.itemList:SelItem() > 0)
 		self.itemVisCheck:Enable(self.itemList:SelItem() > 0)
 		self.itemVisCheck:SetValue(styleIsEdit)
-		self.itemVisCheck:SetToolTip(MOHO.Localize("/LS/Shapes/StyleStateIndicator=Style State Indicator"))
-		self.itemVisCheck:ReplaceImage(LS_Shapes.resources .. "ls_item_state_" .. self.itemState, true)
+		self.itemVisCheck:SetToolTip(MOHO.Localize(styleStates[self.itemState] or ""))
+		self.itemVisCheck:ReplaceImage(LS_Shapes.resources .. "ls_item_state" .. (self.itemState > -1 and "_" .. self.itemState or ""), true)
 		self.deleteBut:Enable(styleSelCount > 0)
 		LS_Shapes:Log("1.4.2") --LS_Shapes:LogTime("1.4.2")
 	elseif LS_Shapes.mode == 3 then -- GROUP Mode -- SEC. Gr. Mode
@@ -2071,14 +2076,12 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 		end
 		self.skipBlock = false --local t1b = os.clock() print(string.format("New: %.4f s", t1b - t1a))
 
-		if LS_Shapes.showPreview then
-			if (group ~= nil) then -- Start of item preview update block
-				local ptCount, ptList = group:CountPoints(), table.concat(LS_Shapes:GroupPointIDs(mesh, group))
-				mesh.ls_fGroups[-1] = ptCount .. ptList
-			end
-			if (self.layerUUID and self.layerUUID ~= layerUUID) or (self.group and self.group ~= group) or (mesh.ls_fGroups.old[-1] and mesh.ls_fGroups.old[-1] ~= mesh.ls_fGroups[-1]) or (group and not self.group) or (LS_Shapes.mode ~= self.mode) then --print("Group Preview Update!")
-				self:UpdateItem(moho, group, false) --20240103-0448: Had to avoid draw fills due to a last minute weird behavior upon undoing after modifyig shapes! (TBO: ENABLED AGAIN)
-			end
+		if (group ~= nil) then -- Start of item preview update block
+			local ptCount, ptList = group:CountPoints(), table.concat(LS_Shapes:GroupPointIDs(mesh, group))
+			mesh.ls_fGroups[-1] = ptCount .. ptList
+		end
+		if (self.layerUUID and self.layerUUID ~= layerUUID) or (self.group and self.group ~= group) or (mesh.ls_fGroups.old[-1] and mesh.ls_fGroups.old[-1] ~= mesh.ls_fGroups[-1]) or (group and not self.group) or (LS_Shapes.mode ~= self.mode) then --print("Group Preview Update!")
+			self:UpdateItem(moho, group, false) --20240103-0448: Had to avoid draw fills due to a last minute weird behavior upon undoing after modifyig shapes! (TBO: ENABLED AGAIN)
 		end
 
 		self.skipBlock = true -- Start of item selection block
@@ -2131,7 +2134,20 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	end
 	LS_Shapes:Log("1.5") --LS_Shapes:LogTime(1.5) --[End of item update block]--
 
-	self.modeBut:SetToolTip(LS_Shapes.beginnerMode and MOHO.Localize("/LS/Shapes/Mode=Mode: ") .. MOHO.Localize(modes[LS_Shapes.mode] or ""))
+	moded = self.isNewRun or LS_Shapes.mode ~= self.mode -- Assignment here ensures its actual value
+	if moded then
+		self.modeButtons[1]:SetToolTip(LS_Shapes.mode == 0 and MOHO.Localize("/Windows/Style/DefaultsForNewShapes=DEFAULTS (For new shapes)") or MOHO.Localize("/LS/Shapes/SHAPE=SHAPE Mode"))
+		self.modeButtons[1].ls_fBase = (LS_Shapes.mode == 1) and "ls_mode_1" or "ls_mode_0"
+	end
+	for i, but in ipairs(self.modeButtons) do
+		but.ls_fActive = (LS_Shapes.mode == 0 and LS_Shapes.mode == i - 1) or (LS_Shapes.mode == i)
+		but.ls_fLocked = self.locked
+		but.ls_fEditing = (i == 2) and styleIsEdit
+
+		but:SetValue(but.ls_fActive) -- Or: self.modeButtons[1]:SetValue(LS_Shapes.mode == 0 or LS_Shapes.mode == 1); self.modeButtons[2]:SetValue(LS_Shapes.mode == 2); etc.
+		but:Ls_ImageSolver(but.ls_fBase, true, but.ls_fActive and but.ls_fEditing and "edit" or nil, but.ls_fActive and but.ls_fLocked and "lock" or nil)
+	end
+
 	self.raise:Enable((((LS_Shapes.mode < 2) and shapeID and shapeID >= 0) or (LS_Shapes.mode == 3 and itemSelCount == 1)) and self.itemList:SelItem() > 1 or false)
 	self.raise:SetToolTip(LS_Shapes.mode < 2 and (MOHO.Localize("/LS/Shapes/RaiseShape=Raise Shape") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/RaiseToFront=To Front") .. ")" or "") or (MOHO.Localize("/LS/Shapes/RaiseItem=Raise Item") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/RaiseToTop=To Top") .. ")" or ""))
 	self.animOrder:Enable((LS_Shapes.mode < 2 and pro and lFrameAlt ~= 0 and mesh and mesh:AnimatedShapeOrder()))
@@ -2139,13 +2155,14 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	self.lower:Enable((((LS_Shapes.mode < 2) and shapeID and shapeID >= 0) or (LS_Shapes.mode == 3 and itemSelCount == 1)) and (self.itemList:SelItem() > 0 and not self.itemList:IsItemSelected(self.itemList:CountItems() - 1)) or false)
 	self.lower:SetToolTip(LS_Shapes.mode < 2 and (MOHO.Localize("/LS/Shapes/LowerShape=Lower Shape") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/LowerToBack=To Back") .. ")" or "") or MOHO.Localize("/LS/Shapes/LowerItem=Lower Item") .. " (<alt> " .. MOHO.Localize("/LS/Shapes/LowerToBottom=To Bottom") .. ")" or "")
 	self.selectAllBut:Enable((LS_Shapes.mode < 2 and shapeCount > 0) or (LS_Shapes.mode == 2 and style ~= nil and styleCount > 0) or (LS_Shapes.mode == 3 and groupCount > 0)) --self.selectAllBut:SetLabel(LM_SelectShape:CountSelectedShapes(moho) == mesh:CountShapes() and "✅" or "☑", false) --self.selectAllBut:Redraw() -- 20230922: It seems to tail some text??
-	self.deleteBut:SetToolTip(MOHO.Localize("/Windows/Style/Delete=Delete") .. (LS_Shapes.mode == 2 and " (<alt> " .. MOHO.Localize("/LS/Shapes/UnusedOny=Only If Unused") .. ")" or ""))
+	self.deleteBut:SetToolTip(MOHO.Localize("/Windows/Style/Delete=Delete") .. (LS_Shapes.mode < 2 and " (<alt> " .. MOHO.Localize("/LS/Shapes/DeleteEntireCluster=Delete Entire Liquid Shape") .. ")" or LS_Shapes.mode == 2 and " (<alt> " .. MOHO.Localize("/LS/Shapes/DeleteUnusedOny=Only If Unused") .. ")" or ""))
 	self.selectMatchingBut:Enable((LS_Shapes.mode < 2 and shape ~= nil and shapeSelCount == 1 and shapeCount > 1) or (LS_Shapes.mode == 2 and style ~= nil and styleSelCount == 1 and styleCount > 1) or (LS_Shapes.mode == 3 and groupSelCount < 2 and groupCount > 1)) --or (LS_Shapes.mode == 3 and groupSelCount == 1 and groupCount > 1)
 	self.selectMatchingBut:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/SelectMatchingColorShapes=Select Matching-Color Shapes") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/SelectMatchingColorStyles=Select Matching-Color Styles") or LS_Shapes.mode == 3 and MOHO.Localize("/LS/Shapes/SelectMatchingGroups=Select Matching-Point Groups (Duplicates)")) .. (LS_Shapes.mode < 3 and " (<alt> " .. MOHO.Localize("/LS/Shapes/SelectIdentical=Select Identical") .. ")" or ""))
 	self.selectPtBasedBut:Enable(doc ~= nil and (LS_Shapes.mode < 2 or LS_Shapes.mode == 3) or (LS_Shapes.mode == 2 and style ~= nil and itemSelCount == 1 and styleSel.ls_isUsed))
 	self.selectPtBasedBut:SetValue(LS_Shapes.mode < 2 and LS_Shapes.pointBasedSel or LS_Shapes.mode == 3 and LS_Shapes.pointBasedSel3)
 	self.selectPtBasedBut:SetToolTip(LS_Shapes.mode ~= 2 and MOHO.Localize("/LS/Shapes/PointBasedSelection=Point-Based Selection (<shift> Keep Active)") or "") -- Style-Based Selection?
 	self.checkerSelBut:SetValue(MOHO.MohoGlobals.SelectedShapeCheckerboard)
+	self.mergeMeshesBut:Enable(layerSelCount > 1 and pointCount > 0)
 
 	if self.itemList and not self.itemList:IsEnabled() then
 		self.itemList:Enable(true); self.itemList:Redraw()
@@ -2158,7 +2175,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				but:Enable(((edgesSelCount > 0) and not toolsDisabled) or mode > 1)
 				but:SetVisible(true)
 				if i == 2 then
-					but:ReplaceImage(LS_Shapes.resources .. "ls_create_line", true)
+					but:ReplaceImage(LS_Shapes.resources .. "ls_create_line" .. (self.large and "_lg" or ""), true)
 				end
 			else
 				if i == 1 then
@@ -2166,14 +2183,14 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 					but:SetVisible(false)
 				elseif i == 2 then
 					but:Enable(pointSelCount > 0 and groupSelCount == 1 and (moho and moho:CountSelectedPoints(false) ~= groupPtCount) or false)
-					but:ReplaceImage(LS_Shapes.resources .. "ls_create_2", true)
+					but:ReplaceImage(LS_Shapes.resources .. "ls_create_2" .. (self.large and "_lg" or ""), true)
 				else
 					but:Enable(true)
 				end
 			end
 			--if moded then but:SetCursor((mode < 3 or i < 3) and LM.GUI.Cursor(createCursor .. "_" .. i, 0, 0) or nil) end -- Deprecated since button images can now be replaced!
 		end
-		if moded then
+		if moded or (LS_Shapes.beginnerMode ~= self.beginnerOn) then
 			self.createButtons[1]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateFill=Create Fill") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateFillColorOverriderStyle=Create Fill Color Overrider Style") or "")
 			self.createButtons[2]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateStroke=Create Stroke") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStrokeColorOverriderStyle=Create Stroke Color Overrider Style") or MOHO.Localize("/LS/Shapes/UpdatePointGroup=Update Point Group"))
 			self.createButtons[3]:SetToolTip((LS_Shapes.mode < 2 and MOHO.Localize("/LS/Shapes/CreateBoth=Create Both") .. " (<alt> " .. MOHO.Localize("/Scripts/Tool/CreateShape/ConnectAndCreate=Connect And Create") .. ")") or LS_Shapes.mode == 2 and MOHO.Localize("/LS/Shapes/CreateStyle=Create Style") or MOHO.Localize("/LS/Shapes/CreatePointGroup=Create Point Group"))
@@ -2241,7 +2258,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 				end
 			end
 		end
-		multiModed = self.isNewRun or LS_Shapes.multiMode ~= self.multiModeLast -- Getting it here ensures its actual value
+		multiModed = self.isNewRun or LS_Shapes.multiMode ~= self.multiMode -- Assignment here ensures its actual value
 		--LS_Shapes.multiMode -> 0: Fill, 1: Stroke, 2: FX, 3: Recolor -- SEC. M. MENU
 		--LS_Shapes.multiMode = (LS_Shapes.multiMode > 1 and shape and shape:HasPositionDependentStyles()) and 0 or LS_Shapes.multiMode
 		self.multiMenuPopup:Enable(LS_Shapes.mode < 3)
@@ -2445,7 +2462,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	LS_Shapes:Log("1.8") --LS_Shapes:LogTime(1.8)
 
 	if (style ~= nil and self.style ~= nil) then
-		local fc, lc, lw, df, dl, dw, bn = style.fFillCol.value, style.fLineCol.value, style.fLineWidth, tostring(style.fDefineFillCol), tostring(style.fDefineLineCol), tostring(style.fDefineLineWidth), style.fBrushName:Buffer()
+		local fc, lc, lw, df, dl, dw, bn = style.fFillCol.value, style.fLineCol.value, style.fLineWidth, tostring(style.fDefineFillCol), tostring(style.fDefineLineCol), tostring(style.fDefineLineWidth), style.fBrushName:Buffer() or ""
 		self.styleTable[-1] = fc.r .. fc.g .. fc.b .. fc.a .. lc.r .. lc.g .. lc.b .. lc.a .. lw .. df .. dl .. dw .. bn
 	end
 	LS_Shapes:Log("1.9") --LS_Shapes:LogTime(1.9)
@@ -2471,7 +2488,7 @@ function LS_ShapesDialog:Update() --print("LS_ShapesDialog:Update(" .. tostring(
 	self.change = nil
 	self.toolName = (doc ~= nil and doc:Name() ~= "-") and moho:CurrentTool() or ""
 	self.mode = LS_Shapes.mode
-	self.multiModeLast = LS_Shapes.multiMode
+	self.multiMode = LS_Shapes.multiMode
 	self.useHsv = LS_Shapes.useHsv
 	self.beginnerOn = LS_Shapes.beginnerMode
 	self.style = moho:CurrentEditStyle()
@@ -2603,22 +2620,21 @@ function LS_ShapesDialog:DrawItem(mesh, t, sharp) --(M_Mesh, tbl, bool/float) vo
 	end
 end
 
-function LS_ShapesDialog:UpdateItem(moho, item, fill) --(MohoDoc, M_Shape/M_Style, bool void) --print("LS_ShapesDialog:UpdateItem: " .. os.clock()) -- SEC: UPITEM()
+function LS_ShapesDialog:UpdateItem(moho, item, fill) --(ScriptInterface, M_Shape/M_Style, bool > void) --print("LS_ShapesDialog:UpdateItem: " .. os.clock()) -- SEC: UPITEM()
 	local doc = moho and moho.document or nil
 	local lMesh = doc and moho:DrawingMesh()
 	local pMesh = self.itemPreview:Mesh()
 	local pHeight = self.itemPreview:Height()
-	local defShape, defStyle
 	local offset = LM.Vector2:new_local()
 	local scale = 0.725
 	pMesh:Clear()
 	pMesh:SelectNone()
 
-	if (item and item.fMyStyle ~= nil) then -- Item is shape
-		if (item:ShapeID() ~= -1) then -- Is actually a shape
+	if (item and item.fMyStyle ~= nil) then -- Item is shape kind
+		if (item:ShapeID() ~= -1 and LS_Shapes.dynamicPreview) then -- Actually a shape
 			offset:Set(item:ShapeCenter())
 			local single = LS_Shapes:IsSingleCurve(item) --20240101-1730: Had to exclude multi-curve shapes due to "shape out of range" warnings/crashes. Multi-curve shapes didn't preview accurately anyway... 
-			if item.fHasFill and single and not item.fHidden and item.fComboMode ~= MOHO.COMBO_CLIP and item.fComboMode ~= MOHO.COMBO_INTERSECT and fill then --20231219-0342: Had to exclude hidden shapes due to a "shape out of range" crash upon reaching CombineShapes bellow if shape is in intersection liquid mode! TBO... 20240103-0000: Also had to leave fills out due to a weird Liquid Shapes preview issue upon undo.
+			if item.fHasFill and single and not item.fHidden and item.fComboMode ~= MOHO.COMBO_CLIP and item.fComboMode ~= MOHO.COMBO_INTERSECT and fill then --20231219-0342: Had to exclude hidden shapes due to a "shape out of range" crash upon reaching CombineShapes bellow if shape is in intersection liquid mode! TBO... 20240103-0000: Also had to leave fills out due to a weird Liquid Shapes preview issue upon undo
 				local v = LM.Vector2:new_local() -- Create a dummy shape in the middle of what will be the final shape so that CombineShapes can do its job (without throwing errors)
 				v:Set(-0.0001, 0.0001) pMesh:AddLonePoint(offset - v, 0)
 				v:Set(0.0001, 0.0001) pMesh:AppendPoint(offset - v, 0)
@@ -2649,6 +2665,9 @@ function LS_ShapesDialog:UpdateItem(moho, item, fill) --(MohoDoc, M_Shape/M_Styl
 							end
 						end
 						--]]
+						if moho and moho.layer and item:IsInCluster() and item == item:BottomOfCluster() then
+							moho.layer:UpdateCurFrame() -- 20261226-1854: Workaround for Liquid Shapes viewport glitch after transforming a selected `BottomOfCluster` (Move after the call?)
+						end
 					end
 				end
 			else
@@ -2688,14 +2707,14 @@ function LS_ShapesDialog:UpdateItem(moho, item, fill) --(MohoDoc, M_Shape/M_Styl
 			--pMesh:PrepMovePoints()
 			--self.itemPreview:AutoZoom()
 			--pMesh:ScalePoints(0.75, 0.75, pMesh:SelectedCenter(), false)
-		else -- Is default shape
+		else -- Default/Static shape
 			LS_ShapesDialog:DrawItem(pMesh, {close = true, height = pHeight, {-.159,.165,.225}, {.37,.542,.56}, {.654,.05,.3}, {-.048,-.52,.4275}, {-.675,.115,.465}})
 			if self.itemPreview:CreateShape(fill) then
 				local beanShape = pMesh:Shape(0)
 				beanShape.fMystyle = item.fMystyle
 			end
 		end
-	elseif (item and item.fDefineFillCol ~= nil) then -- Item is Style
+	elseif (item and item.fDefineFillCol ~= nil) then -- Item is Style kind
 		local defBrush = item.fBrushName:Buffer() ~= ""
 		local defFill, defLine, defWidth = item.fDefineFillCol, item.fDefineLineCol, item.fDefineLineWidth
 		local ballShape = {close = true, height = pHeight, {0,.67,.391379}, {.67,0,.391379}, {0,-.67,.391379}, {-.67,0,.391379}}
@@ -2718,10 +2737,13 @@ function LS_ShapesDialog:UpdateItem(moho, item, fill) --(MohoDoc, M_Shape/M_Styl
 				shape.fMyStyle.fLineWidth = 0.1333 --LS_Shapes.MohoLineWidth * 2
 			end
 		end
-	elseif (item and item.ContainsPointID ~= nil or LS_Shapes.mode == 3) then -- Item is Point Group
-		local folderShape = {close = true, height = pHeight, {-1.67,1,0}, {-1.33,1.55,0},{-.33,1.55,0},{0.16,1,0}, {1.67,1},{1.67,-1},{-1.67,-1}}
+	elseif (item and item.ContainsPointID ~= nil or LS_Shapes.mode == 3) then -- Item is Point Group kind
 		local opacity = 240
-		LS_ShapesDialog:DrawItem(pMesh, folderShape, 0.033)
+		--local folderShape = {close = true, height = pHeight, {-1.67,1,0}, {-1.33,1.55,0},{-.33,1.55,0},{0.16,1,0}, {1.67,1},{1.67,-1},{-1.67,-1}}; LS_ShapesDialog:DrawItem(pMesh, folderShape, 0.033)
+		local lShape = {close = false, height = pHeight, {-1.16,1.33}, {-1.67,1.33}, {-1.67,-1.33}, {-1.16,-1.25}}
+		local rShape = {close = false, height = pHeight, {1.16,1.33}, {1.67,1.33}, {1.67,-1.33}, {1.16,-1.33}}
+		LS_ShapesDialog:DrawItem(pMesh, lShape, 0.016)
+		LS_ShapesDialog:DrawItem(pMesh, rShape, 0.016)
 		
 		if (item and item.ContainsPointID) then
 			opacity = item.ls_fHidden and 240 or 255
@@ -3013,7 +3035,6 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 	local newVal = {0, 0, 0, 0}
 	--local vHeight, vWidth = moho.view:Height(), moho.view:Width()
 
-
 	local item = nil
 	local itemID = -1
 	local itemSel = self.itemList and math.floor(self.itemList:SelItem()) - 1 or -1
@@ -3043,14 +3064,16 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 	self.info[1], self.info[2], self.info[3], self.info[4] = nil
 
 	-- First of all, process everything that can be accessed even without an open doc
-	if (msg >= self.MAINMENU and msg <= self.MAINMENU + 14 + 1) then -- The + 1 is for "Testground"
+	if (msg >= self.MAINMENU and msg <= self.MAINMENU + 15 + 1) then -- The + 1 is for "Testground"
 		if (msg == self.MAINMENU) then -- Link To Style Window
 			LS_Shapes.syncWithStyle = not LS_Shapes.syncWithStyle
-		elseif (msg == self.MAINMENU + 1) then -- Ignore Non-Regular Vector Layers
+		elseif (msg == self.MAINMENU + 1) then -- Use Dynamic Preview
+			LS_Shapes.dynamicPreview = not LS_Shapes.dynamicPreview
+		elseif (msg == self.MAINMENU + 2) then -- Ignore Non-Regular Vector Layers
 			LS_Shapes.ignoreNonRegular = not LS_Shapes.ignoreNonRegular
-		elseif (msg == self.MAINMENU + 2) then -- Open On Startup
+		elseif (msg == self.MAINMENU + 3) then -- Open On Startup
 			LS_Shapes.openOnStartup = not LS_Shapes.openOnStartup
-		elseif (msg == self.MAINMENU + 3) then -- Show In "Tools" Palette
+		elseif (msg == self.MAINMENU + 4) then -- Show In "Tools" Palette
 			if (LS_Shapes.alertShowInTools ~= 1 and LS_Shapes.showInTools == true) then
 				LS_Shapes.alertShowInTools = LM.GUI.Alert(LM.GUI.ALERT_INFO, string.format(MOHO.Localize("/LS/Shapes/ShowInToolsAlert1=The Tools palette button to open \"%s\" will be, and remain, hidden."), LS_Shapes:UILabel()),
 				MOHO.Localize("/LS/Shapes/ShowInToolsAlert2=This helps saving space there, but you'll have to open the window by means of its \"Scripts\" menu entry from now on (therefore you can revert this setting at any time)"), "\n\n" .. MOHO.Localize("/LS/Shapes/ShowInToolsAlert3=💡 You may want to consider checking \"Open On Startup\" option just above!"),
@@ -3063,14 +3086,14 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 					moho:SetCurFrame(frame)
 				end
 			end
-		elseif (msg == self.MAINMENU + 4) then -- Beginner's Mode
+		elseif (msg == self.MAINMENU + 5) then -- Beginner's Mode
 			if self.clue then
 				self.clue:SetValue(LS_Shapes.beginnerMode or LS_Shapes.helpViewed and "" or "👈")
 				self.clue:Redraw()
 			end
 			LS_Shapes.beginnerMode = not LS_Shapes.beginnerMode
 			self.menu1:RemoveAllItems()
-		elseif (msg == self.MAINMENU + 5) then -- Debug Mode
+		elseif (msg == self.MAINMENU + 6) then -- Debug Mode
 			local log = LS_Shapes:FileExists(self.resPath .. '\\LOG.txt')
 			local alert = LM.GUI.Alert(LM.GUI.ALERT_INFO, string.format(MOHO.Localize("/LS/Shapes/DebugModeAlert2=Debug Mode is currently: %s"), LS_Shapes.debugMode and "ENABLED" or "DISABLED"),			
 			MOHO.Localize("/LS/Shapes/DebugModeAlert2=This mode logs events in the \"ScriptResources\" folder. Please include the \"LOG.txt\" file, or at least its last few lines, when reporting a crash related issue, particularly if they form an incomplete log cycle (lacking an [ END ] marker) and the date and crash time match."), "\n\n" .. MOHO.Localize("/LS/Shapes/DebugModeAlert3=💡 The Debug Mode has minimal performance impact, so it's recommended to enable it if you suspect the script is causing unexpected crashes."),
@@ -3095,18 +3118,16 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			else
 				-- Exit without changes
 			end
-		elseif (msg >= self.MAINMENU + 6 and msg <= self.MAINMENU + 10) then -- Try to encompass here options which require auto-reopening
-			if (msg == self.MAINMENU + 6) and doc ~= nil then -- Advanced (Creation Controls)
+		elseif (msg >= self.MAINMENU + 7 and msg <= self.MAINMENU + 10) then -- Try to encompass here options which require auto-reopening
+			if (msg == self.MAINMENU + 7) and doc ~= nil then -- Advanced (Creation Controls)
 				LS_Shapes.advanced = not LS_Shapes.advanced
 				--self.menu1:SetChecked(msg, LS_Shapes.advanced) -- Not necessary in this case, but another possibility of update entries' checkmarks?
-			elseif (msg == self.MAINMENU + 7) and doc ~= nil then -- Use Large Buttons
+			elseif (msg == self.MAINMENU + 8) and doc ~= nil then -- Use Large Buttons
 				local cycle = {[-1] = 0, [0] = 1, [1] = -1}
 				LS_Shapes.largeButtons = cycle[LS_Shapes.largeButtons] or 0
 				self.menu1:RemoveAllItems()
-			elseif (msg == self.MAINMENU + 8) and doc ~= nil then -- Use Large Palette
+			elseif (msg == self.MAINMENU + 9) and doc ~= nil then -- Use Large Palette
 				LS_Shapes.largePalette = not LS_Shapes.largePalette
-			elseif (msg == self.MAINMENU + 9) and doc ~= nil then -- Show Thumbnail Preview
-				LS_Shapes.showPreview = not LS_Shapes.showPreview
 			elseif (msg == self.MAINMENU + 10) and doc ~= nil then -- Show Infobar
 				LS_Shapes.showInfobar = not LS_Shapes.showInfobar
 			end
@@ -3126,7 +3147,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			MOHO.Localize("/Dialogs/ProjectSettings/RestoreDefaults=Restore Defaults"):gmatch("%w+")(), MOHO.Localize("/Strings/Cancel=Cancel")) --Restore: 0, Cancel: 1
 			if alert == 0 then
 				LS_Shapes:ResetPrefs()
-				if LS_Shapes.advanced ~= self.menu1:IsChecked(self.MAINMENU + 5) or LS_Shapes.largeButtons ~= 0 or LS_Shapes.largePalette ~= self.menu1:IsChecked(self.MAINMENU + 6) or LS_Shapes.showPreview ~= self.menu1:IsChecked(self.MAINMENU + 9) or LS_Shapes.showInfobar ~= self.menu1:IsChecked(self.MAINMENU + 10) then -- Only Reopen dialog if necessary
+				if LS_Shapes.advanced ~= self.menu1:IsChecked(self.MAINMENU + 7) or LS_Shapes.largeButtons ~= 0 or LS_Shapes.largePalette ~= self.menu1:IsChecked(self.MAINMENU + 9) or LS_Shapes.showInfobar ~= self.menu1:IsChecked(self.MAINMENU + 10) then -- Only reopen dialog if necessary
 					self.dummyList:SetSelItem(self.dummyList:GetItem(0), false)
 					if (LS_Shapes.dlog) and doc ~= nil then -- It may be better not try to reopen without an open document, otherwise the lack of view (among other things) will make it open weirdly
 						LS_Shapes.dlog = nil
@@ -3484,7 +3505,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 				else
 					--style.fFillCol:SetValue(lDrawingFrame, self.fillCol:Value())
 					--self.fillCol:SetValue(style.fFillCol.value)
-					if toolName:find("SelectShape") then -- This will be quicker than UpdateUI(), but then Style window wouldn't update accordingly to selected item by list.
+					if toolName:find("SelectShape") then -- This will be quicker than UpdateUI(), but then Style window wouldn't update accordingly to selected item by list
 						---[[Other tries of updating the toolbar without any success...
 						--self:UpdateWidgets()
 						--doc:Refresh()
@@ -3573,10 +3594,31 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			MOHO.Redraw()
 			self:Update() -- Ensure up-to-date labels
 		end
-	elseif (msg == self.MODE or msg == self.MODE_ALT) then
-		if LS_Shapes.mode < 2 then -- if SHAPE Modes
-			if (mesh ~= nil and LS_Shapes.mode == 1) then
-				if shapeID and shapeID >= 0 then
+	elseif (msg >= self.MODE1 and msg <= self.MODE3_SHIFT) then
+		local isShift = (msg == self.MODE2_SHIFT or msg == self.MODE3_SHIFT)
+		local baseMsg = (msg == self.MODE2_SHIFT and self.MODE2) or (msg == self.MODE3_SHIFT and self.MODE3) or msg
+		local target = (baseMsg == self.MODE2) and 2 or (baseMsg == self.MODE3) and 3 or 0
+
+		-- Re-pressing the active mode button: MODE0/1 -> no-op + beep; MODE2 -> close style edit (unless shift, which toggles lock below), MODE3 -> toggle lock
+		if (baseMsg == self.MODE1 and (LS_Shapes.mode == 0 or LS_Shapes.mode == 1)) or (baseMsg == self.MODE3 and LS_Shapes.mode == 3) then
+			target = LS_Shapes.mode
+			if not isShift then
+				LM.Beep()
+			end
+		elseif target == LS_Shapes.mode then -- MODE2 re-pressed
+			target = LS_Shapes.mode
+			if mesh ~= nil and styleName ~= "" and not isShift then
+				LS_Shapes:StyleLeaver(moho, mesh)
+				moho:Click()
+			elseif not isShift then
+				LM.Beep()
+			end
+		end
+
+		-- Leave current mode (only if we're actually changing)
+		if target ~= LS_Shapes.mode then
+			if LS_Shapes.mode == 1 then
+				if mesh ~= nil and shapeID and shapeID >= 0 then
 					if not LS_Shapes.pointBasedSel then
 						moho:DeselectShapes()
 					else
@@ -3585,36 +3627,40 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 					self.itemSel = 0
 					MOHO.Redraw()
 				end
+			elseif LS_Shapes.mode == 2 then
+				if mesh ~= nil and styleName ~= "" then
+					LS_Shapes:StyleLeaver(moho, mesh)
+				else
+					--20231205-1925: Do nothing for now, among other things, cause it would require the creation of a temp vector layer, which would be visible for a sec upon the necessary UpdateUI (?)
+				end
 			end
-			if (msg == self.MODE_ALT) then
-				LS_Shapes.mode = 3
-				self.itemList:SetSelItem(self.itemList:GetItem(0), true)
-				self.itemList:ScrollItemIntoView(0, true)
-				self.itemSel = 0
+		end
+
+		-- Assign mode
+		local changed = (target ~= LS_Shapes.mode)
+		LS_Shapes.mode = target
+
+		if changed and (target == 2 or target == 3) then
+			self.itemList:SetSelItem(self.itemList:GetItem(0), true)
+			self.itemList:ScrollItemIntoView(0, true)
+		end
+		self.itemSel = 0
+
+		-- Shift toggles the lock flag for using it in Update
+		if isShift then
+			if changed then
+				self.locked = true -- Enter the new mode locked
 			else
-				LS_Shapes.mode = 2
-				self.itemList:SetSelItem(self.itemList:GetItem(0), true)
-				self.itemList:ScrollItemIntoView(0, true)
-				self.itemSel = 0
+				self.locked = not self.locked -- Re-press: toggle lock
 			end
-		elseif LS_Shapes.mode == 2 then -- if STYLE Mode
-			local mode
-			if mesh ~= nil then
-				mode = LS_Shapes:StyleLeaver(moho, mesh)
-			else
-				--20231205-1925: Do nothing for now, among other things, cause it would require the creation of a temp vector layer, which would be visible for a sec upon the necessary UpdateUI...
-			end
-			if (msg == self.MODE_ALT) then
-				LS_Shapes.mode = 3
-				self.itemList:SetSelItem(self.itemList:GetItem(0), true)
-				self.itemList:ScrollItemIntoView(0, true)
-				self.itemSel = 0
-			else
-				LS_Shapes.mode = 0
-				self.itemSel = 0
-			end
-		elseif LS_Shapes.mode == 3 then -- if GROUP Mode
-			LS_Shapes.mode = LS_Shapes.mode ~= 3 and 3 or 0
+			-- moho:Click() -- Optional feedback
+		elseif changed then
+			self.locked = false -- Intentional change without shift unlocks
+		end
+
+		-- Ensure buttons get highlighted again after re-clicking
+		for i, but in ipairs(self.modeButtons) do
+			but:SetValue(LS_Shapes.mode == 0 and LS_Shapes.mode == i - 1 or LS_Shapes.mode == i)
 		end
 		self:Update()
 	elseif (msg == self.NAME) then -- SEC. PROPS.
@@ -4045,7 +4091,145 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			MOHO.Redraw()
 			moho:UpdateUI() --20250720-0250: It randomly crashes Moho if no open document, thus enclosed here despite Style window won't sync instantly
 		end
-	elseif (msg == self.MERGE) then
+	elseif (msg == self.MERGE_MESHES or msg == self.MERGE_MESHES_ALT) then
+		local deleteSources = (msg == self.MERGE_MESHES_ALT)
+		local selLayers, sourceLayers = {}, {}
+		local meshCount = 0
+
+		-- Collect layers, count non-empty vector meshes, and deselect any keyframe to avoid weird Moho crashes
+		for i = 0, layerSelCount - 1 do
+			local layer = doc:GetSelectedLayer(i)
+			local layerId = doc:LayerAbsoluteID(layer)
+			selLayers[i] = layerId -- Store multi-layer selection
+
+			if layer:LayerType() == MOHO.LT_VECTOR then
+				local vecLayer = moho:LayerAsVector(layer)
+				local mesh = vecLayer and vecLayer:Mesh()
+				if mesh and mesh:CountPoints() > 1 then
+					meshCount = meshCount + 1
+				end
+				if mesh and mesh:CountPoints() > 0 then
+					table.insert(sourceLayers, layer)
+				end
+			end
+
+			local numCh = layer:CountChannels()
+			for j = 0, numCh - 2 do
+				local chInfo = MOHO.MohoLayerChannel:new_local()
+				layer:GetChannelInfo(j, chInfo)
+				for subID = 0, chInfo.subChannelCount - 1 do
+					local ch = layer:Channel(j, subID, doc)
+					for k = 0, ch:Duration() do
+						if ch:HasKey(k) and ch:IsKeySelected(k) then
+							ch:SetKeySelected(k, false)
+						end
+					end
+				end
+			end
+			layer:UpdateCurFrame()
+		end
+
+		if meshCount < 2 then
+			LM.Beep()
+			helper:delete()
+			return
+		end
+
+		moho:SetSelLayer(doc:GetSelectedLayer(layerSelCount - 1)) -- Force the new layer to be created above all selected ones
+		local destLayer = moho:LayerAsVector(moho:CreateNewLayer(MOHO.LT_VECTOR, true))
+		destLayer:SetName("Merged Meshes")
+		local destMesh = destLayer and destLayer:Mesh()
+
+		for i = 0, #selLayers do -- Restore multi-layer selection
+			local layer = doc:LayerByAbsoluteID(selLayers[i])
+			if layer then
+				layer:SetSecondarySelection(true)
+			end
+		end
+
+		for i, layer in ipairs(sourceLayers) do
+			local vecLayer = layer and moho:LayerAsVector(layer)
+			local sourceMesh = vecLayer and vecLayer:Mesh()
+			local sourcePoints = sourceMesh and sourceMesh:CountPoints() or 0
+
+			if sourceMesh and sourcePoints > 0 and destMesh then -- Store uncopiable point properties
+				local m = LM.Matrix:new_local()
+				layer:GetLayerTransform(0, m, doc)
+
+				local layerParents = {}
+				for j = 0, sourcePoints - 1 do
+					local pt = sourceMesh:Point(j)
+					pt.fPrevSelected = pt.fSelected
+					layerParents[j] = pt.fParent
+				end
+
+				--moho:SetSelLayer(layer) -- Ensure active layer matches before clipboard operations?
+				sourceMesh:SelectAll()
+				moho:CopyAlternate(sourceMesh)
+
+				for j = 0, sourcePoints - 1 do -- Preserve source point selection
+					sourceMesh:Point(j).fSelected = sourceMesh:Point(j).fPrevSelected
+				end
+
+				local destPoints = destMesh:CountPoints()
+				destMesh:SelectNone()
+
+		
+				if not moho:IsPasteable() then -- Inverted check: IsPasteable() can reject pasting when selection/state is invalid
+					moho:PasteAlternate()
+				else
+					LM.GUI.Alert(LM.GUI.ALERT_INFO, MOHO.Localize("/LS/Shapes/MergeMeshesFail1=No Layers were merged!"), MOHO.Localize("/LS/Shapes/MergeMeshesFail2=Please ensure no keyframes are selected in Timeline and try again..."), nil, "OK", nil, nil)
+					if destLayer then
+						moho:DeleteLayer(destLayer)
+					end
+					LM.Beep()
+					helper:delete()
+					return
+				end
+
+				local pastedCount = destMesh:CountPoints() - destPoints
+				for j = 0, pastedCount - 1 do  -- Apply the stored uncopiable point properties
+					local pt = destMesh:Point(destPoints + j)
+					pt.fParent = layerParents[j]
+
+					for k = 0, pt.fAnimPos:Duration() do
+						if pt.fAnimPos:HasKey(k) then
+							local ptAnimPos = LM.Vector2:new_local()
+							ptAnimPos:Set(pt.fAnimPos:GetValue(k))
+							m:Transform(ptAnimPos)
+							pt.fAnimPos:SetValue(k, ptAnimPos)
+						end
+					end
+				end
+				destLayer:UpdateCurFrame()
+
+				if i < #sourceLayers then
+					for _, id in ipairs(sourceLayers) do
+						local src = doc:LayerByAbsoluteID(id)
+						if src then
+							src:SetSecondarySelection(true)
+						end
+					end
+				end
+			end
+		end
+
+		if deleteSources and destMesh and destMesh:CountPoints() > 0 and #sourceLayers > 0 then
+			doc:ClearSecondarySelection() -- Clear previous selection state before marking source layers for batch deletion
+			moho:SetSelLayer(sourceLayers[1])
+			for i = 2, #sourceLayers do
+				sourceLayers[i]:SetSecondarySelection(true)
+			end
+			moho:DeleteMultipleLayers()
+		end
+
+		moho:SetSelLayer(destLayer)
+		if destMesh then
+			destMesh:SelectAll()
+		end
+		MOHO.Redraw()
+		moho:UpdateUI()
+	elseif (msg == self.MERGE_SHAPES) then
 		LM_SelectShape:MergeShapes(moho, moho.view)
 		MOHO.Redraw()
 		self:Update()
@@ -4055,12 +4239,31 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			local i = 0
 			if LS_Shapes.mode < 2 then -- SHAPE Modes
 				if (mesh ~= nil) then
-					while i < mesh:CountShapes() do
-						if (mesh:Shape(i).fSelected) then
-							mesh:DeleteShape(i)
-							redraw = redraw == nil and true or redraw
-						else
-							i = i + 1
+					if (msg == self.DELETE) then
+						while i < mesh:CountShapes() do
+							if (mesh:Shape(i).fSelected) then
+								mesh:DeleteShape(i)
+								redraw = redraw == nil and true or redraw
+							else
+								i = i + 1
+							end
+						end
+					else -- Entire Liquid Shape
+						for i = 0, mesh:CountShapes() - 1 do
+							local sh = mesh:Shape(i)
+							if sh and sh.fSelected and sh:IsInCluster() then
+								local cur = sh:BottomOfCluster()
+								while cur ~= nil do
+									cur.fSelected = true -- Propagate selection to the full Liquid Shape cluster
+									cur = cur:NextInCluster()
+								end
+							end
+						end
+						for i = mesh:CountShapes() - 1, 0, -1 do
+							if mesh:Shape(i).fSelected then
+								mesh:DeleteShape(i)
+								redraw = true
+							end
 						end
 					end
 				end
@@ -4076,7 +4279,7 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 							i = i + 1
 						end
 					end
-				else
+				else -- Only if unused
 					while i < doc:CountStyles() do
 						local iStyle = doc:StyleByID(i)
 						local delete = true
@@ -4097,16 +4300,6 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 							i = i + 1
 						end
 					end
-					--[[
-					while i < doc:CountStyles() do
-						local iStyle = doc:StyleByID(i)
-						if (iStyle and iStyle.fSelected) and not doc:IsStyleUsed(iStyle, host) then
-							doc:RemoveStyle(iStyle, nil)
-						else
-							i = i + 1
-						end
-					end
-					--]]
 				end
 			else -- GROUP Mode
 				if (mesh and group) then
@@ -4122,7 +4315,6 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 				end
 			end
 			if redraw == true then
-				--moho.view:DrawMe()
 				MOHO.Redraw()
 			end
 			moho:UpdateUI() -- Contrary to self:Update(), it correctly updates infobar e.g. upon deleting shapes while Select Shape tool is active, but does it worth? 🤔
@@ -5322,11 +5514,15 @@ function LS_ShapesDialog:HandleMessage(msg) --print("LS_ShapesDialog:HandleMessa
 			end
 		end
 		--]]
-	elseif (msg == self.INFO) then
-		if self.infoText and self.infoText ~= "" then
-			moho:CopyText(self.info.cb)
+	elseif (msg == self.INFO or msg == self.INFO_ALT) then
+		if (msg == self.INFO) then
+			if self.infoText and self.infoText ~= "" then
+				moho:CopyText(self.info.cb)
+			else
+				LM.Beep()
+			end
 		else
-			LM.Beep()
+			self:HandleMessage(self.MAINMENU + 12) -- Help shortcut
 		end
 		self.infoBut:SetValue(false)
 	elseif (msg >= self.MULTIMENU and msg < self.SELECTSTYLE1) then -- SEC. M. MENU
@@ -5609,28 +5805,29 @@ function LS_Shapes.h:new() -- SEC: NEW(H)
 			l:AddChild(d.i1_1, LM.GUI.ALIGN_CENTER, 12) d.w[ 1] = d.i1_1
 			d.i1_2  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.2", true, self.DLOG_UPDATE +  2, true)
 			l:AddChild(d.i1_2, LM.GUI.ALIGN_CENTER,  0) d.w[ 2] = d.i1_2
-
-			l:AddPadding(0) l:AddChild(LM.GUI.Divider(false), LM.GUI.ALIGN_FILL, -2)
-
 			d.i1_3  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.3", true, self.DLOG_UPDATE +  3, true)
 			l:AddChild(d.i1_3, LM.GUI.ALIGN_CENTER,  0) d.w[ 3] = d.i1_3
-			d.i1_4  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.4", true, self.DLOG_UPDATE +  4, true)
-			l:AddChild(d.i1_4, LM.GUI.ALIGN_CENTER,  0) d.w[ 4] = d.i1_4
-			d.i1_5  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.5", true, self.DLOG_UPDATE +  5, true)
-			l:AddChild(d.i1_5, LM.GUI.ALIGN_CENTER,  0) d.w[ 5] = d.i1_5
-			d.i1_6  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.6", true, self.DLOG_UPDATE +  6, true)
-			l:AddChild(d.i1_6, LM.GUI.ALIGN_CENTER,  0) d.w[ 6] = d.i1_6
 
 			l:AddPadding(0) l:AddChild(LM.GUI.Divider(false), LM.GUI.ALIGN_FILL, -2)
 
-			d.i1_7  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.7", true, self.DLOG_UPDATE +  7, true)
+			d.i1_4  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "3.4", true, self.DLOG_UPDATE +  4, true)
+			l:AddChild(d.i1_4, LM.GUI.ALIGN_CENTER,  0) d.w[ 4] = d.i1_4
+			d.i1_5  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "3.5", true, self.DLOG_UPDATE +  5, true)
+			l:AddChild(d.i1_5, LM.GUI.ALIGN_CENTER,  0) d.w[ 5] = d.i1_5
+			d.i1_6  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "3.6", true, self.DLOG_UPDATE +  6, true)
+			l:AddChild(d.i1_6, LM.GUI.ALIGN_CENTER,  0) d.w[ 6] = d.i1_6
+			d.i1_7  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "3.7", true, self.DLOG_UPDATE +  7, true)
 			l:AddChild(d.i1_7, LM.GUI.ALIGN_CENTER,  0) d.w[ 7] = d.i1_7
-			d.i1_8  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.8", true, self.DLOG_UPDATE +  8, true)
+
+			l:AddPadding(0) l:AddChild(LM.GUI.Divider(false), LM.GUI.ALIGN_FILL, -2)
+
+			d.i1_8  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "3.8", true, self.DLOG_UPDATE +  8, true)
 			l:AddChild(d.i1_8, LM.GUI.ALIGN_CENTER,  0) d.w[ 8] = d.i1_8
-			d.i1_9  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "1.9", true, self.DLOG_UPDATE +  9, true)
+			d.i1_9  = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info",  "3.9", true, self.DLOG_UPDATE +  9, true)
 			l:AddChild(d.i1_9, LM.GUI.ALIGN_CENTER,  0) d.w[ 9] = d.i1_9
 			d.i1_10 = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info", "1.10", true, self.DLOG_UPDATE + 10, true)
 			l:AddChild(d.i1_10, LM.GUI.ALIGN_CENTER, 0) d.w[10] = d.i1_10
+
 			d.i1_11 = LM.GUI.ImageButton(LS_Shapes.resources .. "ls_info", "1.11", true, self.DLOG_UPDATE + 11, true)
 			l:AddChild(d.i1_11, LM.GUI.ALIGN_CENTER, 0) d.w[11] = d.i1_11
 
@@ -5755,8 +5952,8 @@ function LS_Shapes.h:UpdateWidgets()
 	self.what = self.what ~= nil and self.what or MOHO.MSG_BASE
 
 	if not self.iSel then
-		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/InfoText=Click info buttons for the adjacent element's description. Most widgets have a tooltip anyway (especially if Main Menu's \"Beginner's Mode\" is checked). Press <Esc / Enter / Button> to close."))
-		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/TipText=The logic behind \"Modes\" is similar to Moho's Style window: SHAPE (shape selected), STYLE (editing style) and DEFAULT otherwise; but switchable at will (holding <alt> for GROUP mode)."))
+		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/InfoText=Click \"i\" buttons for descriptions. Most widgets have tooltips anyway (esp. in \"Beginner's Mode\"). Slashed labels assume \"Regular / <alt>\" behavior. Press <Esc/Enter/Button> to close."))
+		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/TipText=The logic behind \"Modes\" is similar to Moho's Style window: SHAPE (shape selected), STYLE (editing style) and DEFAULTS otherwise; but switchable anytime via Mode Switchers."))
 	end
 end
 
@@ -5778,35 +5975,35 @@ function LS_Shapes.h:HandleMessage(what) -- SEC. HM(H)
 		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_1=1.1 - It ensures that Moho's Style window always matches the status of \"Shapes Window\" (at a small item click response time cost)."))
 		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/Tip1_1=Keep this checked if you often work with both windows open to avoid confusion over current selection."))
 	elseif (what == self.DLOG_UPDATE +  2) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_2=1.2 - Shapes in vector layers like \"Mesh Warps\" won't be listed (Curver and Auto-triangulated layers are always ignored anyway)."))
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_2=1.2 - Whether the selected shape's thumbnail is dynamic (handy for quickly identifying poorly named ones) or a simple/fast static colored preview. Other window modes are not affected."))
 	elseif (what == self.DLOG_UPDATE +  3) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_3=1.3 - If active, the window will appear upon opening the first document (intended to work in partnership with option below)."))
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_3=1.3 - Shapes in vector layers like \"Mesh Warps\" won't be listed (Curver and Auto-triangulated layers are always ignored anyway)."))
 	elseif (what == self.DLOG_UPDATE +  4) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_4=1.4 - Toggles button visibility in the \"Tools\" palette (hiding saves space there, but henceforth will require opening via \"Scripts » - Lost Scripts » Shapes Window\")."))
-		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/Tip1_4=If visible, not only you can open/close it with a click but also via a custom keyboard shortcut (e.g., by setting <Shift + S> to it from \"Edit » Edit Keyboard Shortcuts...\")."))
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_4=1.4 - If active, the window will appear upon opening the first document (intended to work in partnership with option below)."))
 	elseif (what == self.DLOG_UPDATE +  5) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_5=1.5 - Toggles certain tooltips designed for new users that may interfere with experienced workflows..."))
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_5=1.5 - Toggles button visibility in the \"Tools\" palette (hiding saves space there, but henceforth will require opening via \"Scripts » - Lost Scripts » Shapes Window\")."))
+		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/Tip1_5=If visible, not only you can open/close it with a click but also via a custom keyboard shortcut (e.g., by setting <Shift + S> to it from \"Edit » Edit Keyboard Shortcuts...\")."))
 	elseif (what == self.DLOG_UPDATE +  6) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_6=1.6 - Opens the \"Debug Mode\" dialog. If ENABLED, a log file is generated potentially containing valuable data for identifying and fixing script-related crashes."))
-		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/Tip1_6=Access the log file via dialog's \"Open Log\" button or directly at: \"CCF/Scripts/ScriptResources/ls_shapes/LOG.txt\". Please only send the last incomplete log cycle, if one exists."))
-	--------
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_6=1.6 - Toggles certain tooltips designed for new users that may interfere with experienced workflows..."))
 	elseif (what == self.DLOG_UPDATE +  7) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_7=1.7 - Hide or show widgets related to shape/style/group creation, either because you don't need them or to save vertical space."))
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_7=1.7 - Opens the \"Debug Mode\" dialog. If ENABLED, a log file is generated potentially containing valuable data for identifying and fixing script-related crashes."))
+		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/Tip1_7=Access the log file via dialog's \"Open Log\" button or directly at: \"CCF/Scripts/ScriptResources/ls_shapes/LOG.txt\". Please only send the last incomplete log cycle, if one exists."))
+	--------
 	elseif (what == self.DLOG_UPDATE +  8) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_8=1.8 - Increases button area for better clicking and interaction (with the advantage of slightly expanding the Swatches and shape preview too)."))
-		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/Tip1_8=This entry cycles between ON (checked), OFF (unchecked), and [Auto] (default) for automatic scaling based on display settings."))
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_8=1.8 - Hide or show widgets related to shape/style/group creation, either because you don't need them or to save vertical space."))
 	elseif (what == self.DLOG_UPDATE +  9) then
-		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_9=1.9 - Make the window as taller as possible (accordingly to current viewport height)."))
+		self.t1:SetValue(MOHO.Localize(  "/LS/Shapes/Help/1_9=1.9 - Increases button area for better clicking and interaction (with the advantage of slightly expanding the Swatches and shape preview too)."))
+		self.t2:SetValue("💡 " .. MOHO.Localize("/LS/Shapes/Help/Tip1_9=This entry cycles between ON (checked), OFF (unchecked), and [Auto] (default) for automatic scaling based on display settings."))
 	elseif (what == self.DLOG_UPDATE + 10) then
-		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_10=1.10 - Whether to show a small dynamic preview of the currently selected item (handy for quickly identifying poorly named shapes, styles, or even certain kinds of point groups)."))
+		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_10=1.10 - Make the window as taller as possible (accordingly to current viewport height)."))
 	elseif (what == self.DLOG_UPDATE + 11) then
-		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_11=1.11 - Provides some info about selected item/s, but uncheck it should you want to save some vertical space."))
+		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_11=1.11 - Provides some info about selected item/s, but uncheck it if you want to save some vertical space (when hidden, the info is still provided as tooltip on hovering the preview)."))
 	--------
 	elseif (what == self.DLOG_UPDATE + 12) then
 		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_12=1.12 - Restores the script to its factory settings."))
 	--------
 	elseif (what == self.DLOG_UPDATE + 13) then
-		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_13=1.13 - Yep, it opens this help dialog :D"))
+		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_13=1.13 - Yep, it opens this help dialog :D (Also quickly accessible by holding <alt> on the Infobar's \"i\" button)."))
 	elseif (what == self.DLOG_UPDATE + 14) then
 		self.t1:SetValue(MOHO.Localize("/LS/Shapes/Help/1_14=1.14 - Visit the script's webpage at \"www.lost-scripts.github.io\" for more details, info, or just to discuss."))
 	elseif (what == self.DLOG_UPDATE + 15) then
@@ -6952,30 +7149,38 @@ function LS_Shapes:DeselectGroups(mesh, except) --(M_Mesh, int) void
 	end
 end
 
-function LS_Shapes:SelectedGroup(mesh, strict) --(M_Mesh, bool?) M_PointGroup -- NOTE: Get selected group found accordingly their actual order. With strict nothing else must be selected (TBC?)
-	local group, groupSel, groupPts = nil, false, nil
+---Get selected group; passing `moho` enables strict selection check (with which nothing else must be selected).
+---@param mesh M_Mesh Target mesh containing point groups
+---@param moho? ScriptInterface When provided, enforces exact selected-point count matching (strict mode)
+---@return M_PointGroup? bestGroup Largest matching point group, or nil if none qualifies
+function LS_Shapes:SelectedGroup(mesh, moho)
+	local bestGroup, bestCount = nil, -1
 	if mesh ~= nil and mesh:CountGroups() > 0 then
+		local selCount = (type(moho) == "userdata" and moho.CountSelectedPoints) and moho:CountSelectedPoints(true) or nil
 		for i = 0, mesh:CountGroups() - 1 do
-			group = mesh:Group(i)
-			groupPts = group:CountPoints()
-			for j = 0, groupPts - 1 do
-				local pt = group:Point(j)
-				if not pt.fSelected then
-					break
-				else
-					if j == groupPts - 1 then
-						return group
+			local group = mesh:Group(i)
+			local groupPts = group:CountPoints()
+			if groupPts > 0 and (selCount == nil or groupPts == selCount) and groupPts > bestCount then
+				for j = 0, groupPts - 1 do
+					if not group:Point(j).fSelected then
+						break
+					elseif j == groupPts - 1 then
+						bestGroup, bestCount = group, groupPts
 					end
 				end
 			end
 		end
 	end
+	return bestGroup
 end
 
-function LS_Shapes:CountSelectedGroups(mesh, strict) --(M_Mesh, bool?) int -- NOTE: Count selected groups. With strict, nothing else must be selected to count (TBC?)
+---Count groups currently marked as selected.
+---@param mesh M_Mesh Target mesh containing point groups
+---@return integer Count Number of groups with `ls_fSelected == true`
+function LS_Shapes:CountSelectedGroups(mesh)
 	local count = 0
 	if mesh ~= nil then
-		for i = 0, mesh:CountGroups() - 1 do 
+		for i = 0, mesh:CountGroups() - 1 do
 			local group = mesh:Group(i)
 			if group.ls_fSelected == true then
 				count = count + 1
@@ -7190,6 +7395,23 @@ function LS_Shapes:BuildStyleChoiceMenu(menu, doc, baseMsg, dummyMsg, exclude) -
 		end
 	end
 end
+
+---Compose an image path from a base name and suffixes, then replace the button image. If `path` contains a path separator it is used as-is; otherwise it is prefixed with `self.ls_fPath`.
+---@usage (equivalent calls): `but:Ls_ImageSolver("ls_mode_2", true, "edit")` or `LS_Shapes.Ls_ImageSolver(but, "ls_mode_2", true, "edit")`
+---@param self LM_Button Target button instance (implicit via `:`, explicit via `.`)
+---@param path string Base resource name or full path to an image file (not a directory)
+---@param recolor boolean|nil Whether to recolor the image (defaults to true)
+---@param ... string|nil Optional suffix tokens appended with underscores (e.g. "edit", "lock")
+function LS_Shapes.Ls_ImageSolver(self, path, recolor, ...) -- Explicit `self` avoids upvalue/global shadowing with varargs!
+	if not self then return end
+	path = not path:find("[/\\]") and self.ls_fPath and (self.ls_fPath .. path) or path
+	recolor = recolor == nil and true or recolor
+	for i = 1, select("#", ...) do
+		local s = select(i, ...)
+		if s and s ~= "" then path = path .. "_" .. s end
+	end
+	self:ReplaceImage(path, recolor)
+end; rawset(LM.GUI.LM_Button, "Ls_ImageSolver", LS_Shapes.Ls_ImageSolver) -- Temporary patch until LS.GUI loader
 
 -------------------
 -- SEC. MATH/STR --
